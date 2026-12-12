@@ -430,8 +430,10 @@ function openGame(i) {
   w.on('did-finish-load', () => { try { if (games[i]) games[i].loadAt = Date.now(); } catch (eL) {} try { if (games[i] && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); setTimeout(() => { try { applyLayout(); } catch (eAL) {} }, 1200); });
   w.on('before-input-event', () => noteInput());
   // Giu trang game luon "dang hien thi + co focus" de khong bi dung timer/rAF khi o nen hoac sau khi chet/bi day ra khoi thap
-  const keepAliveJs = "(function(){try{if(window.__vlmVis)return;window.__vlmVis=1;var d=document;Object.defineProperty(d,'hidden',{configurable:true,get:function(){return false}});Object.defineProperty(d,'visibilityState',{configurable:true,get:function(){return 'visible'}});d.hasFocus=function(){return true};var stop=function(e){e.stopImmediatePropagation()};window.addEventListener('blur',stop,true);d.addEventListener('visibilitychange',stop,true);}catch(e){}})();";
-  w.on('dom-ready', () => { try { w.executeJavaScript(keepAliveJs).catch(() => {}); } catch (e) {} });
+  // Hung Ba: mac dinh bao game "dang hien" (de game ve + chay binh thuong khi cua so bi che). Khi KHOA MAY (Win+L) hoac An game (tuy chon)
+  // thi bao "dang an" (window.__vlmSetHidden(true)) -> game TU chay bang Worker 50 ms (bgWorkerStart, simulateFrame) khong can ve -> van chay khi Win+L, nhe may.
+  const keepAliveJs = "(function(){try{if(window.__vlmVis)return;window.__vlmVis=1;var d=document;Object.defineProperty(d,'hidden',{configurable:true,get:function(){return !!window.__vlmForceHidden}});Object.defineProperty(d,'visibilityState',{configurable:true,get:function(){return window.__vlmForceHidden?'hidden':'visible'}});d.hasFocus=function(){return !window.__vlmForceHidden};var stop=function(e){if(e.isTrusted)e.stopImmediatePropagation()};window.addEventListener('blur',stop,true);d.addEventListener('visibilitychange',stop,true);window.__vlmSetHidden=function(on){on=!!on;if(!!window.__vlmForceHidden===on)return;window.__vlmForceHidden=on;try{d.dispatchEvent(new Event('visibilitychange'))}catch(e){}};}catch(e){}})();";
+  w.on('dom-ready', () => { try { w.executeJavaScript(keepAliveJs).catch(() => {}); } catch (e) {} setTimeout(() => applyBgMode(i), 2000); });
   w.loadURL(acc.url || GAME_URL);
   if (hidden && config.hide.muteWhenHidden) w.setAudioMuted(true);
   applyLayout();
@@ -588,6 +590,18 @@ async function whiteCheck(why) {
   } finally { whiteBusy = false; }
 }
 setInterval(() => whiteCheck('kiem tra dinh ky'), 45000);
+// Che do chay ngam cua game (Worker): bat khi khoa may, hoac khi An game neu bat tuy chon hide.bgGame (mac dinh bat)
+function bgWanted() { return screenLocked || (hidden && (config.hide || {}).bgGame !== false); }
+function applyBgMode(i) {
+  if (!alive(i)) return;
+  runJs(i, "(function(){try{if(window.__vlmSetHidden)window.__vlmSetHidden(" + (bgWanted() ? 'true' : 'false') + ");}catch(e){}})();");
+}
+let bgLast = false;
+function applyBgModeAll(why) {
+  const on = bgWanted();
+  for (let i = 0; i < nAcc(); i++) applyBgMode(i);
+  if (on !== bgLast) { bgLast = on; addLog(-1, on ? '[Chạy ngầm] ' + why + ' → game tự chạy ngầm (không cần vẽ hình), auto vẫn chạy' : '[Chạy ngầm] ' + why + ' → game vẽ lại bình thường'); }
+}
 function setHidden(on, fromMinimize) {
   if (!on) minTrayMode = false;
   if (on && !hotkeyOk && !fromMinimize) { addLog(-1, 'Khong the an: phim tat "' + config.hide.key + '" chua dang ky duoc (bi trung?). Doi phim khac o tab An game.'); return; }
@@ -599,6 +613,7 @@ function setHidden(on, fromMinimize) {
   }
   applyPerfAll();
   applyHiddenWindow(hidden);
+  applyBgModeAll(hidden ? 'Ẩn game' : 'Hiện game');
   pushState();
   if (!hidden) {
     setTimeout(() => repaintAll(''), 350);
@@ -625,6 +640,7 @@ setInterval(() => {
 // ---------- dinh ky: giu auto + dang nhap + qua ngay moi ----------
 setInterval(() => { for (let i = 0; i < nAcc(); i++) { ensureInjected(i); if (gridCells) applyGridCover(i); } }, 20000);
 setInterval(() => { for (let i = 0; i < nAcc(); i++) loginStep(i); }, 5000);
+setInterval(() => { if (bgWanted()) for (let i = 0; i < nAcc(); i++) applyBgMode(i); }, 30000);
 let lastMid = '', lastNew = '';
 setInterval(() => {
   const v = vnNow();
@@ -1014,9 +1030,9 @@ app.whenReady().then(() => {
   psbId = powerSaveBlocker.start('prevent-app-suspension');   // tat man hinh van chay
   // Win+L (khoa may): ghi lai de do FPS trong luc khoa; mo khoa -> ve lai + kiem tra trang xoa
   try {
-    powerMonitor.on('lock-screen', () => { screenLocked = true; addLog(-1, 'May vua KHOA (Win+L): game van chay nen; dong [Do FPS] se cho biet game co duoc ve khong'); });
+    powerMonitor.on('lock-screen', () => { screenLocked = true; applyBgModeAll('Máy vừa KHOÁ (Win+L)'); });
     powerMonitor.on('unlock-screen', () => {
-      screenLocked = false; addLog(-1, 'May da MO KHOA -> ve lai cua so + kiem tra trang xoa');
+      screenLocked = false; applyBgModeAll('Máy đã MỞ KHOÁ');
       setTimeout(() => { try { repaintAll(''); } catch (e) {} }, 500);
       setTimeout(() => { try { whiteCheck('sau khi mo khoa may'); } catch (e) {} }, 3000);
     });

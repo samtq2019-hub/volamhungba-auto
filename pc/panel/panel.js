@@ -629,6 +629,7 @@
     card2.appendChild(ck2('Xoá hiển thị bản đồ (như bản mobi): không vẽ nền bản đồ → giảm tải CPU/GPU, nhân vật & quái vẫn hiện', 'hideMap', false));
     card2.appendChild(ck2('Chế độ máy yếu: bớt RAM thêm nữa nhưng game có thể vẽ chậm, giật (gộp tiến trình + dọn rác 3 phút/lần đã luôn bật) – cần khởi động lại app', 'lowRam', false));
     card2.appendChild(numSel('Tự tải lại acc không đang xem khi RAM vượt mức (acc tự đăng nhập lại; tối đa 3 giờ/lần)', 'ramLimitMB', [[0, 'Tắt'], [1500, '1500 MB'], [1200, '1200 MB (khuyên dùng)'], [900, '900 MB'], [850, '850 MB (máy ít RAM)']]));
+    card2.appendChild(ck2('Khi Ẩn game: cho game tự chạy ngầm (không vẽ hình, nhẹ máy nhất). Khoá máy Win+L luôn dùng chế độ này để game vẫn chạy', 'bgGame', true));
     card2.appendChild(ck2('Tắt tiếng các acc không đang xem', 'muteBg', true));
     card2.appendChild(ck2('Ưu tiên CPU thấp cho game (máy vẫn mượt khi mở nhiều acc)', 'lowPriority', true));
     card2.appendChild(el('div', 'hint', 'Auto vẫn chạy bình thường ở mọi mức. Các acc không nằm ở tab Game chỉ chạy logic, không vẽ hình. Khi bấm Ẩn game, ứng dụng còn giảm tiếp (xem tab "Ẩn &amp; nhẹ máy").'));
