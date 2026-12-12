@@ -1,0 +1,270 @@
+(function () {
+  'use strict';
+  /* ===== Auto Võ Lâm Hùng Bá =====
+     Chỉ bấm nút / dùng giao diện của game như người chơi. KHÔNG sửa dữ liệu nhân vật (game chống gian lận chặt).
+     Đã thử trên tài khoản thật 12/12: đổi Chế Độ (#modeSw → [data-msw]), Boss Hoàng Kim (chế độ Luyện Công + #bGbTele: đứng lại đánh;
+     chế độ Nhiệm Vụ thì bị kéo về Dã Tẩu), mua Lệnh Bài Dã Tẩu ([data-ktc=ldt], 100 KNB, tối đa 5/ngày), mở rương Phúc Duyên (#gChest). */
+  var VER = '__VER__', TAB = __TAB__, CFG0 = __CFG__, IMM0 = __IMMEDIATE__;
+  if (window.__vlmAuto && window.__vlmAuto.ver === VER) { try { window.__vlmAuto.setCfg(CFG0, 0, IMM0); } catch (e) {} return 'ok'; }
+  if (window.__vlhbTimer) { clearInterval(window.__vlhbTimer); window.__vlhbTimer = 0; }
+  var B = window.AndroidBridge || {};
+  var sl = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  function g(n) { try { return (0, eval)('typeof ' + n + "!=='undefined'?" + n + ':undefined'); } catch (e) { return undefined; } }
+  function log(m) { try { B.onGameLog && B.onGameLog(TAB, String(m)); } catch (e) {} }
+  function alertU(t, x) { try { B.onGameAlert && B.onGameAlert(TAB, String(t), String(x || '')); } catch (e) {} }
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var vis = function (e) { return !!(e && e.offsetWidth > 0 && e.offsetHeight > 0); };
+  var txt = function (e) { return e ? (e.innerText || e.textContent || '').replace(/\s+/g, ' ').trim() : ''; };
+
+  // ---------- cấu hình ----------
+  var DEF = {
+    on: false, main: 'quest',               // chế độ chính khi rảnh: quest (Dã Tẩu, Sát Thủ, thuyền) | farm | tower
+    diemDanh: true, mocCap: true, linhKhi: true,
+    ruongPd: true, ruongPdMin: 300,         // mở rương Phúc Duyên khi điểm >= mức này
+    ldtSo: 5, knbGiu: 0,                   // mua Lệnh Bài Dã Tẩu (100 KNB/cái, tối đa 5/ngày); giữ lại ít nhất knbGiu KNB
+    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true,
+    autoCs: false,                          // tự Chuyển Sinh khi đủ cấp
+    pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
+  };
+  var cfg = {};
+  function setCfg(c) { cfg = Object.assign({}, DEF, c || {}); }
+  setCfg(CFG0);
+
+  // ---------- thời gian VN (giờ máy chủ) ----------
+  function vn() { var NET = g('NET'); return new Date(Date.now() + 7 * 3600e3 + ((NET && NET.serverTimeOffset) | 0)); }
+  function vnDay() { var d = vn(); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+
+  // ---------- trạng thái ----------
+  var A = { busy: false, act: '', actT: 0, actKey: '', userT: 0, status: '', lastMainSet: 0, csT: 0, pdT: 0, uiFail: {} };
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { if (e.isTrusted) A.userT = Date.now(); }, true);
+  });
+  function userBusy() { return Date.now() - A.userT < (cfg.pauseSec | 0) * 1000; }
+  function S() { return g('S'); }
+  function inGame() { var s = S(), N = g('NET'); return !!(s && s.name && N && N.user && !vis($('#agPass'))); }
+  function doneKey() { var s = S(); return 'vlhb_done_' + (s ? s.name : '') + '_' + vnDay(); }
+  function done(k) { try { return !!JSON.parse(localStorage.getItem(doneKey()) || '{}')[k]; } catch (e) { return false; } }
+  function setDone(k) { try { var o = JSON.parse(localStorage.getItem(doneKey()) || '{}'); o[k] = Date.now(); localStorage.setItem(doneKey(), JSON.stringify(o)); } catch (e) {} }
+  function st(m) { if (A.status !== m) { A.status = m; log('[Auto] ' + m); } }
+
+  // ---------- thao tác giao diện ----------
+  async function closeModal() { var c = $('#mClose'); if (vis($('#modal')) && c) { c.click(); await sl(350); } }
+  async function openAct(name) {
+    await closeModal();
+    var b = $('#u20act'); if (!b) return false; b.click(); await sl(800);
+    var t = Array.prototype.find.call(document.querySelectorAll('#actTabs > *'), function (x) { return txt(x).replace(/[●🏯🏰]/g, '').trim() === name; });
+    if (!t) return false; t.click(); await sl(700); return true;
+  }
+  async function openGift(sub) {
+    await closeModal();
+    var b = $('#u20gift'); if (!b) return false; b.click(); await sl(800);
+    if (sub) { var t = $('#mBody [data-g="' + sub + '"]'); if (!t) return false; t.click(); await sl(600); }
+    return true;
+  }
+  async function setMode(m, why) {
+    var s = S(); if (!s || s.mode === m) return true; var from = s.mode;
+    var sw = $('#modeSw'); if (!sw) return false;
+    sw.click(); await sl(500);
+    var b = $('#mswMenu [data-msw="' + m + '"]'); if (!b) { sw.click(); return false; }
+    b.click(); await sl(1500);
+    log('[Chế độ] ' + from + ' → ' + m + (why ? ' (' + why + ')' : ''));
+    return S().mode === m;
+  }
+  function bodyBtns(re) { return Array.prototype.filter.call(document.querySelectorAll('#mBody button'), function (x) { return vis(x) && !x.disabled && !x.closest('#actTabs') && re.test(txt(x)); }); }
+  function toastTxt() { return Array.prototype.map.call(document.querySelectorAll('.toast,#toast,[class*=toast]'), txt).filter(Boolean).join(' · ').slice(0, 160); }
+
+  // ---------- hoạt động hằng ngày ----------
+  async function taskGift() {
+    var s = S();
+    if (cfg.diemDanh && !done('dd')) {
+      if (await openGift('login')) {
+        var bs = bodyBtns(/^(Nhận|Điểm danh|Nhận thưởng)/i).filter(function (x) { return !/Đã nhận/i.test(txt(x)); });
+        for (var i = 0; i < bs.length && i < 8; i++) { bs[i].click(); await sl(900); }
+        if (bs.length) log('[Quà] Điểm danh: bấm nhận ' + bs.length + ' mục · ' + toastTxt());
+        setDone('dd');
+      }
+    }
+    if (cfg.mocCap && !done('mc')) {
+      if (await openGift('lvms')) {
+        var bm = bodyBtns(/^Nhận/i).filter(function (x) { return !/Đã nhận/i.test(txt(x)); });
+        for (var j = 0; j < bm.length && j < 10; j++) { bm[j].click(); await sl(900); }
+        if (bm.length) log('[Quà] Mốc cấp: nhận ' + bm.length + ' mốc · ' + toastTxt());
+        setDone('mc');
+      }
+    }
+    if (cfg.ruongPd && Date.now() - A.pdT > 3600e3) {
+      A.pdT = Date.now();
+      if (await openGift('chest')) {
+        var m = txt($('#mBody')).match(/Điểm Phúc Duyên:\s*([\d.]+)/);
+        var fd = m ? parseInt(m[1].replace(/\./g, ''), 10) : 0;
+        if (fd >= (cfg.ruongPdMin | 0) && fd >= 10) {
+          var all = $('#mBody [data-ch="999999"]');
+          if (all && vis(all)) { all.click(); await sl(2500); log('[Quà] Mở hết rương Phúc Duyên (' + fd + ' điểm) · ' + toastTxt()); }
+        }
+      }
+    }
+    await closeModal();
+  }
+  async function taskLinhKhi() {
+    if (!cfg.linhKhi || done('lk')) return;
+    if (!(await openAct('Linh khí'))) return;
+    var b = $('#bActLinhKhi');
+    if (b && vis(b) && !b.disabled && !/Đã nhận/i.test(txt(b))) { b.click(); await sl(1200); log('[Linh Khí] Nhận +50% kinh nghiệm 8 giờ · ' + toastTxt()); }
+    setDone('lk'); await closeModal();
+  }
+  async function taskLdt() {
+    var want = Math.min(5, cfg.ldtSo | 0); if (want <= 0 || done('ldt')) return;
+    await closeModal();
+    var k = $('#u20ktc'); if (!k) return; k.click(); await sl(900);
+    for (var n = 0; n < 6; n++) {
+      var b = $('#mBody [data-ktc="ldt"]'); if (!b) break;
+      var row = b.parentElement; for (var i = 0; i < 4 && row && txt(row).length < 20; i++) row = row.parentElement;
+      var m = txt(row).match(/Hôm nay\s*(\d+)\s*\/\s*(\d+)/); var bought = m ? +m[1] : 0, cap = m ? +m[2] : 5;
+      if (bought >= Math.min(want, cap)) { setDone('ldt'); break; }
+      var s = S(); if ((s.knb | 0) < 100 + (cfg.knbGiu | 0)) { log('[KTC] Không đủ KNB để mua Lệnh Bài Dã Tẩu (giữ ' + (cfg.knbGiu | 0) + ')'); setDone('ldt'); break; }
+      b.click(); await sl(1500);
+      log('[KTC] Mua 1 Lệnh Bài Dã Tẩu (100 KNB) – hôm nay ' + (bought + 1) + '/' + cap);
+    }
+    await closeModal();
+  }
+  async function taskBossTuan() {
+    if (!cfg.bossTuan || done('bt')) return false;
+    if (!(await openAct('Boss tuần'))) return false;
+    var cl = $('#wbClaim'); if (cl && vis(cl) && !cl.disabled && !/Đã nhận/i.test(txt(cl))) { cl.click(); await sl(1200); log('[Boss tuần] Nhận rương tuần · ' + toastTxt()); }
+    var m = txt($('#mBody')).match(/Lượt còn\s*(\d+)\s*\/\s*(\d+)/), con = m ? +m[1] : 0;
+    var go = $('#wbGo');
+    if (con > 0 && go && vis(go) && !go.disabled) {
+      await setMode('farm', 'đánh Boss tuần');
+      go.click(); await sl(1500); await closeModal();
+      startAct('bossTuan', 100e3); log('[Boss tuần] Khiêu chiến (còn ' + con + ' lượt tuần)');
+      return true;
+    }
+    setDone('bt'); await closeModal(); return false;
+  }
+  async function taskTongSu() {
+    if (!cfg.tongSu || done('ts')) return false;
+    if (!(await openAct('Tông Sư'))) return false;
+    var b = bodyBtns(/^Khiêu chiến/i)[0];
+    if (b) { await setMode('farm', 'Tông Sư'); b.click(); await sl(1500); await closeModal(); startAct('tongSu', 120e3); log('[Tông Sư] Khiêu chiến'); return true; }
+    setDone('ts'); await closeModal(); return false;
+  }
+
+  // ---------- sự kiện theo giờ ----------
+  function luaTraiOn() { var d = vn(); return d.getUTCHours() % 3 === 0 && d.getUTCMinutes() < 30; }
+  function luaTraiKey() { var d = vn(); return 'lt' + d.getUTCHours(); }
+  function bossHkActive() { var s = S(), gb = s && s.gbState && s.gbState.active; return gb && gb.hp > 0 ? gb : null; }
+  function startAct(k, ms) { A.act = k; A.actT = Date.now(); A.actMax = ms || 0; }
+  async function endAct(why) {
+    var k = A.act; A.act = ''; A.actKey = '';
+    log('[Auto] Xong ' + k + (why ? ' (' + why + ')' : '') + ' → về chế độ chính');
+    await setMode(cfg.main, 'về chế độ chính');
+  }
+
+  // Phó bản: chế độ "Phó Bản" của game tự vào phó bản cao nhất còn lượt, đi hết rồi về Luyện Công
+  var DG = [['dvc', 20], ['tbk', 50], ['lal', 80], ['pdq', 110], ['kct', 140], ['mcb', 170], ['hsl', 190]];
+  function pbLeft() {
+    var s = S(); if (!s) return 0; var dg = s.dg || {}, runs = dg.day === vnDay() ? (dg.runs || {}) : {};
+    var reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, n = 0;
+    DG.forEach(function (d) { if (reb > 0 || (s.lvl | 0) >= d[1]) n += Math.max(0, 2 - (runs[d[0]] | 0)); });
+    return n;
+  }
+
+  // Chuyển Sinh: CS 1–10 cấp 100; 11–50: 150; 51–100: 180; 101–150: 200; 151–200: 220; 201–250: 250; 251–300: 280; 301–500: 300
+  function csNeed(next) { return next <= 10 ? 100 : next <= 50 ? 150 : next <= 100 ? 180 : next <= 150 ? 200 : next <= 200 ? 220 : next <= 250 ? 250 : next <= 300 ? 280 : 300; }
+  async function taskCs() {
+    if (!cfg.autoCs || Date.now() - A.csT < 5 * 60e3) return false;
+    A.csT = Date.now();
+    var s = S(), reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0;
+    if ((s.lvl | 0) < csNeed(reb + 1)) return false;
+    await closeModal();
+    var t = $('#tabs [data-t="char"]'); if (t) { t.click(); await sl(800); }
+    var b = $('#bReb'); if (!b || !vis(b) || b.disabled) return false;
+    b.click(); await sl(1200);
+    var c = Array.prototype.find.call(document.querySelectorAll('#modal button, .modal button, [role=dialog] button'), function (x) { return vis(x) && /Chuyển Sinh|Xác nhận|Đồng ý/i.test(txt(x)) && x !== b; });
+    var mt = txt($('#mBody')).slice(0, 200);
+    if (c) { c.click(); await sl(2500); log('[Chuyển Sinh] CS ' + reb + ' → ' + ((S().rw.stat.reborn) | 0) + ' (cấp ' + s.lvl + ') · ' + toastTxt()); alertU('Chuyển Sinh', 'CS ' + ((S().rw.stat.reborn) | 0)); }
+    else log('[Chuyển Sinh] Không thấy nút xác nhận: ' + mt);
+    await closeModal();
+    return true;
+  }
+
+  // ---------- vòng chính ----------
+  async function tick() {
+    if (A.busy) return; A.busy = true;
+    try {
+      if (!inGame()) { st('Chờ vào game'); return; }
+      tele();
+      if (!cfg.on) { st('Auto đang tắt'); return; }
+      var s = S(), R = g('R');
+      if (R && R.deadT > 0) { st('Nhân vật đang trọng thương – chờ'); return; }
+      var now = Date.now();
+
+      // đang làm việc có hạn giờ
+      if (A.act) {
+        if (A.act === 'luaTrai') { if (!luaTraiOn()) await endAct('hết giờ Lửa Trại'); else st('Đang ở Lửa Trại'); return; }
+        if (A.act === 'bossHk') {
+          var gb = bossHkActive();
+          if (!gb) { await endAct('Boss Hoàng Kim đã bị hạ / hết giờ'); return; }
+          if (cfg.luaTrai && luaTraiOn() && !done(luaTraiKey())) { A.act = ''; }   // Lửa Trại ưu tiên
+          else {
+            var H = g('H'); if (H && Math.hypot(H.x - gb.x, H.y - gb.y) > 900 && now - A.actT > 30e3 && !userBusy()) { A.actT = now; await openAct('Boss Hoàng Kim'); var tb = $('#bGbTele'); if (tb) tb.click(); await sl(1200); await closeModal(); }
+            st('Đang đánh Boss Hoàng Kim ' + gb.name + ' (' + Math.round(100 * gb.hp / gb.max) + '%)'); return;
+          }
+        }
+        if (A.act === 'pb') { if (pbLeft() <= 0 || s.mode !== 'dg') { setDone('pb'); await endAct('hết lượt phó bản'); } else st('Đang đi phó bản (còn ' + pbLeft() + ' lượt)'); return; }
+        if (A.act === 'bossTuan' || A.act === 'tongSu') { if (now - A.actT > A.actMax) await endAct(A.act === 'bossTuan' ? 'xong Boss tuần' : 'xong Tông Sư'); else st('Đang đánh ' + (A.act === 'bossTuan' ? 'Boss tuần' : 'Tông Sư')); return; }
+      }
+      if (userBusy()) { st('Bạn đang thao tác – auto tạm chờ'); return; }
+
+      // 1) Lửa Trại (00, 03, 06 … 21 giờ, 30 phút)
+      if (cfg.luaTrai && luaTraiOn() && !done(luaTraiKey()) && s.mode !== 'dg' && s.mode !== 'tower') {
+        await setMode('farm', 'Lửa Trại');
+        if (await openAct('Lửa Trại')) { var lb = $('#bLuaTraiGo'); if (lb && vis(lb)) { lb.click(); await sl(1500); } }
+        await closeModal(); setDone(luaTraiKey()); startAct('luaTrai'); log('[Lửa Trại] Tới Quảng Trường Ba Lăng Huyện (đến phút 30)'); return;
+      }
+      // 2) Boss Hoàng Kim (mỗi 30 phút, tồn tại 25 phút)
+      var gb2 = bossHkActive();
+      if (cfg.bossHk && gb2 && s.mode !== 'dg' && s.mode !== 'tower' && A.actKey !== 'hk' + gb2.spawnTime) {
+        A.actKey = 'hk' + gb2.spawnTime;
+        await setMode('farm', 'Boss Hoàng Kim');
+        if (await openAct('Boss Hoàng Kim')) { var tb2 = $('#bGbTele'); if (tb2) { tb2.click(); await sl(1500); } }
+        await closeModal(); startAct('bossHk'); A.actKey = 'hk' + gb2.spawnTime;
+        log('[Boss HK] Dịch chuyển tới ' + gb2.name + ' tại ' + (gb2.spawnName || '?')); return;
+      }
+      // 3) Chuyển Sinh
+      if (await taskCs()) return;
+      // 4) việc một lần mỗi ngày
+      await taskGift(); await taskLinhKhi(); await taskLdt();
+      if (await taskTongSu()) return;
+      if (await taskBossTuan()) return;
+      // 5) Phó bản
+      if (cfg.pb && !done('pb') && pbLeft() > 0 && s.mode !== 'tower') {
+        await setMode('dg', 'đi phó bản'); startAct('pb'); log('[Phó bản] Bắt đầu – còn ' + pbLeft() + ' lượt'); return;
+      }
+      // 6) chế độ chính (chỉ đặt lúc mới bật auto; sau đó để game tự chuyển, vd Nhiệm Vụ xong thì về Luyện Công)
+      if (!A.lastMainSet) { A.lastMainSet = now; await setMode(cfg.main, 'chế độ chính'); }
+      st('Đang ' + ({ quest: 'làm Nhiệm Vụ', farm: 'luyện công', dg: 'đi phó bản', tower: 'leo tháp' }[s.mode] || s.mode));
+    } catch (e) { log('[Auto] Lỗi: ' + (e && e.message || e)); }
+    finally { A.busy = false; }
+  }
+
+  // ---------- số liệu cho bảng Tổng quan ----------
+  var teleT = 0;
+  function tele() {
+    if (Date.now() - teleT < 4000) return; teleT = Date.now();
+    var s = S(), R = g('R'), N = g('NET'); if (!s) return;
+    var dt = s.dt || {}, dtF = dt.day === vnDay();
+    var x = { ten: s.name, phai: s.fac, lvl: s.lvl, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, mode: s.mode, act: A.act, gold: s.gold, knb: s.knb,
+      dtToday: dtF ? dt.today | 0 : 0, dtMax: 40 + (dtF ? dt.extra | 0 : 0), ldt: (s.mats && s.mats.misc && s.mats.misc.ldt) | 0,
+      pbCon: pbLeft(), towerBest: s.rw && s.rw.stat && s.rw.stat.towerBest, luaTrai: A.act === 'luaTrai', bossHk: A.act === 'bossHk',
+      lk: done('lk'), dd: done('dd'), ts: done('ts'), bt: done('bt'), csNeed: csNeed(((s.rw && s.rw.stat && s.rw.stat.reborn) | 0) + 1) };
+    var d = { x: x, actionStatus: A.status, online: !!(N && N.wsConnected), life: R && Math.round(R.life) };
+    try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify(d)); } catch (e) {}
+  }
+
+  window.__vlhbTimer = setInterval(function () { tick(); }, 5000);
+  setTimeout(tick, 1500);
+  window.__vlmAuto = { ver: VER, setCfg: function (c) { setCfg(c); if (!cfg.on) A.lastMainSet = 0; }, cfgNow: function () { return cfg; }, tick: tick, uiReset: function () {}, state: function () { return { act: A.act, status: A.status, pbLeft: pbLeft() }; } };
+  log('[Auto] Đã nạp Auto Hùng Bá ' + VER);
+  return 'ok';
+})();

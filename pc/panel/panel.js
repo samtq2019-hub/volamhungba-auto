@@ -128,9 +128,8 @@
   }
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
-  var DEFV = { dt: true, st: true, ldtMua: true, pd: true, pb: true, qua: true, khan: true, ttl: true, tt2: true,
-    mailHour: 22, mailKeepKnb: 100, mailKnb: true, mailAnBang: true, mailGoi: true, goiMo: false, hbMo: true, bossTuan: false, mailDry: true,
-    partyRole: 'OFF', thapAfterMode: 'NORMAL', thapNeDonStyle: 'AUTO', craftDry: true, craftMax: 10, craftLines: 6 };
+  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: true, ruongPdMin: 300, ldtSo: 5, knbGiu: 0,
+    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, autoCs: false, pauseSec: 90 };
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
   var CRAFT_TYPES = [['vukhi', 'Vũ khí'], ['mu', 'Mũ'], ['ao', 'Áo'], ['giay', 'Giày'], ['baotay', 'Bao tay'], ['dailung', 'Đai lưng']];
@@ -211,7 +210,7 @@
     add.onclick = function () {
       if (S.config.accounts.length >= 40) { toast('Tối đa 40 tài khoản'); return; }
       var n = S.config.accounts.length;
-      S.config.accounts.push({ name: 'Acc ' + (n + 1), url: 'https://hoainiemvl.com', user: '', pass: '', autoLogin: true, cfg: {} });
+      S.config.accounts.push({ name: 'Acc ' + (n + 1), url: 'https://play.volamhungba.io.vn/', user: '', pass: '', autoLogin: true, cfg: {} });
       S.sel = n;
       API.saveConfig(S.config).then(function () { renderAll(); });
     };
@@ -256,7 +255,7 @@
     function tb(label, kind, arg, tip) { var b = el('button', 'btn', label); b.title = tip || ''; b.onclick = function () { API.tool(S.sel, kind, arg).then(function (n) { toast(n ? 'Đã gửi cho acc đang xem' : 'Acc này chưa mở game'); }); }; return b; }
     function tba(label, kind, arg, tip) { var b = el('button', 'btn', label); b.title = tip || ''; b.onclick = function () { API.tool('all', kind, arg).then(function (n) { toast('Đã gửi cho ' + (n || 0) + ' acc đang mở'); }); }; return b; }
     cT.appendChild(el('div', 'hint', 'Đổi chế độ auto của game (acc đang chọn):'));
-    tg.appendChild(tb('📜 Nhiệm Vụ', 'mode', 'Nhiệm Vụ')); tg.appendChild(tb('⚔️ Phó Bản', 'mode', 'Phó Bản')); tg.appendChild(tb('🔥 Luyện Công', 'mode', 'Luyện Công'));
+    tg.appendChild(tb('📜 Nhiệm Vụ', 'mode', 'Nhiệm Vụ')); tg.appendChild(tb('⚔️ Phó Bản', 'mode', 'Phó Bản')); tg.appendChild(tb('🔥 Luyện Công', 'mode', 'Luyện Công')); tg.appendChild(tb('🗼 Leo Tháp', 'mode', 'Leo Tháp'));
     cT.appendChild(tg);
     var tg2 = el('div', 'row'); tg2.style.marginTop = '8px';
     tg2.appendChild(tb('🌑 Bật màn hình đen', 'black', true)); tg2.appendChild(tb('☀️ Tắt màn hình đen', 'black', false));
@@ -285,7 +284,7 @@
     var f1 = el('div', 'fld'); f1.appendChild(el('label', '', 'Tên gọi'));
     var i1 = el('input'); i1.type = 'text'; i1.value = a.name; i1.onchange = function () { a.name = i1.value.trim() || a.name; save(); renderSide(); }; f1.appendChild(i1);
     var f2 = el('div', 'fld'); f2.appendChild(el('label', '', 'Địa chỉ game'));
-    var i2 = el('input'); i2.type = 'text'; i2.value = a.url; i2.onchange = function () { a.url = i2.value.trim() || 'https://hoainiemvl.com'; save(); }; f2.appendChild(i2);
+    var i2 = el('input'); i2.type = 'text'; i2.value = a.url; i2.onchange = function () { a.url = i2.value.trim() || 'https://play.volamhungba.io.vn/'; save(); }; f2.appendChild(i2);
     var f3 = el('div', 'fld'); f3.appendChild(el('label', '', 'Tài khoản'));
     var i3 = el('input'); i3.type = 'text'; i3.value = a.user || ''; i3.onchange = function () { a.user = i3.value.trim(); save(); }; f3.appendChild(i3);
     var f4 = el('div', 'fld'); f4.appendChild(el('label', '', 'Mật khẩu'));
@@ -314,126 +313,33 @@
     p.appendChild(el('div', 'hint', 'Cài đặt cho: <b>' + esc(cur().name) + '</b> (tự lưu, áp dụng ngay)'));
     p.lastChild.style.marginBottom = '10px';
 
-    var c = card('Hoạt động hằng ngày');
-    c.appendChild(grid([mkCheck('Dã Tẩu', 'dt'), mkCheck('Sát Thủ', 'st'), mkCheck('Mua Lệnh Bài Dã Tẩu (Kỳ Trân Các)', 'ldtMua'),
-      mkCheck('Đổi Phúc Duyên', 'pd'), mkCheck('Phó Bản', 'pb'), mkCheck('Nhận quà Điểm danh + Mốc cấp', 'qua'),
-      mkCheck('Khấn tượng mỗi ngày (+20% kinh nghiệm 8 giờ)', 'khan'),
-      mkCheck('Mua 10 Lệnh Bài Dã Tẩu ở shop Bang', 'bangLbdt'), mkCheck('Đổi Gói 10 Phúc Duyên ở shop Bang', 'bangPd'),
-      mkCheck('Góp Cống hiến Bang bằng vạn (tối đa 5000 vạn/ngày)', 'bangCh'), mkCheck('Góp Cống hiến Bang bằng KNB (tối đa 500 KNB/ngày)', 'bangChKnb')]));
+    var c = card('Chế độ chính (khi không có hoạt động nào)');
+    c.appendChild(grid([mkSelect('Chế độ', 'main', [['quest', '📜 Nhiệm Vụ (Dã Tẩu, Sát Thủ, Đi thuyền rồi luyện công)'], ['farm', '🔥 Luyện Công'], ['tower', '🗼 Leo Tháp']]),
+      mkNum('Tạm dừng khi bạn tự bấm trong game (giây)', 'pauseSec', '', 600)]));
+    c.appendChild(el('div', 'hint', 'Phần đánh quái, mua thuốc, mặc / bán / sửa đồ, cộng điểm, trả – nhận Dã Tẩu: dùng bảng <b>Trợ Thủ</b> có sẵn của game. Auto này lo lịch hoạt động và chuyển chế độ.'));
     p.appendChild(c);
 
-    c = card('Vật phẩm hỗ trợ');
-    c.appendChild(grid([mkCheck('Tiên Thảo Lộ hết thì dùng trong túi', 'ttl'), mkCheck('… túi hết thì mua (20 KNB khóa)', 'ttlMua'),
-      mkCheck('Tiên Thảo Lộ Đặc Biệt hết thì dùng trong túi', 'tt2'), mkCheck('… túi hết thì mua (300 KNB khóa)', 'tt2Mua'),
-      mkCheck('Quế Hoa Tửu hết thì dùng trong túi', 'qht'), mkCheck('… túi hết thì mua (20 KNB khóa)', 'qhtMua'),
-      mkCheck('Mua Thẻ Giao Dịch lúc 00:00:00 (200 KNB khóa)', 'theGiaoDich')]));
+    c = card('Hoạt động theo giờ (ưu tiên cao nhất)');
+    c.appendChild(grid([mkCheck('🔥 Lửa Trại', 'luaTrai', '00, 03, 06 … 21 giờ, 30 phút: đứng ở Quảng Trường Ba Lăng Huyện nhận kinh nghiệm, hết giờ thì về chế độ chính'),
+      mkCheck('👑 Boss Hoàng Kim', 'bossHk', 'Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh, boss chết thì về chế độ chính')]));
     p.appendChild(c);
 
-    c = card('Mua / đổi mỗi ngày');
-    c.appendChild(grid([mkNum('Đổi KNB → KNB khóa tối đa', 'k2k', 'KNB/ngày (0 = không đổi)', 100000),
-      mkNum('Mua Lệnh Bài Sát Thủ', 'lbMua', 'cái/ngày (0 = không mua)', 100),
-      mkNum('Săn Sát Thủ từ cấp', 'stMinLv', '0 = mọi cấp; dưới cấp này tắt Tự gọi Sát Thủ', 300),
-      mkNum('Mua Kim Nguyên Bảo ở Kỳ Trân Các', 'knbMua', 'KNB/ngày (tối đa 1000)', 1000),
-      mkNum('Giữ lại ít nhất', 'knbGiu', 'lượng', 10000000)]));
+    c = card('Hằng ngày');
+    c.appendChild(grid([mkCheck('Nhận Điểm danh', 'diemDanh'), mkCheck('Nhận quà Mốc cấp', 'mocCap'), mkCheck('Nhận Linh khí (+kinh nghiệm 8 giờ)', 'linhKhi'),
+      mkCheck('Phó bản (đi hết lượt trong ngày)', 'pb'), mkCheck('Tông Sư (đánh hết lượt miễn phí)', 'tongSu'), mkCheck('Boss tuần (3 lượt/tuần + nhận rương tuần)', 'bossTuan')]));
     p.appendChild(c);
 
-    c = card('Sau khi hết hoạt động');
-    c.appendChild(mkCheck('Ưu tiên sau khi hết hoạt động (Dã Tẩu, Phó Bản)', 'afterDailyEnabled'));
-    c.appendChild(grid([mkCheck('Luyện Công', 'afterDailyFarm'), mkCheck('Leo Tháp', 'thap'), mkCheck('⚠ CHỈ Leo Tháp (bỏ qua Dã Tẩu, Phó Bản… – chỉ tick nếu muốn acc chỉ cày tháp)', 'thapNeDon')]));
-    c.appendChild(mkSelect('Map luyện công', 'farmMap', [['', '(không chọn)'], ['Mạc Bắc Thảo Nguyên', 'Mạc Bắc Thảo Nguyên'], ['Vi sơn đảo', 'Vi sơn đảo']]));
-    c.appendChild(mkSelect('Chế độ leo tháp (chọn Xa em ra = né đòn, dùng cho cả Leo Tháp sau hoạt động)', 'thapAfterMode', [['NORMAL', 'Bình thường'], ['ORBIT', 'Xa em ra']]));
-    c.appendChild(mkSelect('Kiểu né đòn', 'thapNeDonStyle', [['AUTO', 'Tự nhận'], ['MELEE', 'Cận chiến'], ['RANGED', 'Tầm xa']]));
-    c.appendChild(mkText('Võ công chính khi leo tháp (để trống = tự chọn)', 'thapMainSkill', ''));
+    c = card('Tốn KNB / điểm');
+    c.appendChild(grid([mkNum('Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái)', 'ldtSo', 'tối đa 5', 5), mkNum('Luôn giữ lại ít nhất (KNB)', 'knbGiu'),
+      mkCheck('Mở rương Phúc Duyên (Mở hết)', 'ruongPd'), mkNum('… khi Điểm Phúc Duyên từ', 'ruongPdMin')]));
     p.appendChild(c);
 
-    c = card('Đổi nguyên liệu thừa ở Sự kiện / Tri Ân');
-    var g = el('div', 'grid');
-    EV_ITEMS.forEach(function (it) {
-      var w = el('label', 'chk'); var i = el('input'); i.type = 'checkbox';
-      var arr = Array.isArray(cfg.doiNguyenLieu) ? cfg.doiNguyenLieu : [];
-      i.checked = arr.indexOf(it) >= 0;
-      i.onchange = function () {
-        var a = Array.isArray(curCfg().doiNguyenLieu) ? curCfg().doiNguyenLieu.slice() : [];
-        var k = a.indexOf(it); if (i.checked && k < 0) a.push(it); if (!i.checked && k >= 0) a.splice(k, 1);
-        curCfg().doiNguyenLieu = a; save();
-      };
-      w.appendChild(i); w.appendChild(el('span', '', 'Đổi ' + esc(it))); g.appendChild(w);
-    });
-    c.appendChild(g); p.appendChild(c);
-
-    c = card('📨 Gửi thư về acc chính');
-    c.appendChild(mkCheck('Bật gửi thư (KNB + đồ An Bang + gói mảnh Hoàng Kim)', 'mailOn'));
-    c.appendChild(mkCheck('📦 Quét túi, tự mở gói mảnh (bấm Mở gói từng gói) — dùng cho acc chính nhận gói', 'goiMo'));
-    c.appendChild(mkCheck('🧧 Tự mở Hồng bao / Đại hồng bao trong túi', 'hbMo'));
-    c.appendChild(mkCheck('👹 Đánh Boss Tuần (đánh tối đa 2 lượt, đạt S thì nhận rương)', 'bossTuan'));
-    var bb = el('button', 'btn pri', '⚔ Đánh Boss Tuần NGAY (ưu tiên trước mọi việc)');
-    bb.style.marginTop = '6px';
-    bb.onclick = function () { curCfg().bossTuanNowAt = Date.now(); save(); toast('Đã đặt: đánh Boss Tuần ngay khi acc rảnh (xem tab Nhật ký)'); };
-    c.appendChild(bb);
-    c.appendChild(mkText('Tên nhân vật acc chính (người nhận)', 'mailTo', 'VD: Age Sư Phụ'));
-    c.appendChild(grid([mkNum('Giờ gửi mỗi ngày (GMT+7)', 'mailHour', '0–23', 23), mkNum('KNB chừa lại khi gửi', 'mailKeepKnb', 'thử gửi hết trước', 10000000)]));
-    c.appendChild(grid([mkCheck('Gửi KNB', 'mailKnb'), mkCheck('Gửi đồ có tên An Bang (trong túi)', 'mailAnBang'),
-      mkCheck('Đóng gói + gửi gói mảnh Hoàng Kim', 'mailGoi')]));
-    var bm = el('button', 'btn pri', '📨 Gửi thư NGAY (bỏ qua giờ hẹn & "đã gửi hôm nay")');
-    bm.style.marginTop = '8px';
-    bm.onclick = function () { curCfg().mailNowAt = Date.now(); save(); toast('Đã đặt: gửi thư ngay khi acc rảnh (xem tab Nhật ký)'); };
-    c.appendChild(bm);
-    p.appendChild(c);
-
-    c = card('Tổ đội');
-    c.appendChild(mkSelect('Vai trò', 'partyRole', [['OFF', 'Tắt'], ['LEADER', 'Chủ tổ đội (mời người khác)'], ['MEMBER', 'Thành viên (tự đồng ý lời mời)']]));
-    var role = gv(cfg, 'partyRole', 'text');
-    if (role === 'LEADER') {
-      // 7 dòng cho 7 người mời (tổ đội tối đa 8 người, gồm cả chủ tổ đội)
-      c.appendChild(el('div', 'hint', 'Tên người cần mời (tối đa 7 người, mỗi dòng 1 tên):'));
-      var invNames = String(cfg.partyInvite || '').split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean);
-      var invSlots = []; for (var si = 0; si < 7; si++) invSlots.push(invNames[si] || '');
-      invSlots.forEach(function (v, si) {
-        var f = el('div', 'fld'); f.appendChild(el('label', '', 'Người ' + (si + 1)));
-        var inp = el('input'); inp.type = 'text'; inp.value = v; inp.placeholder = 'Tên nhân vật';
-        inp.onchange = function () { invSlots[si] = inp.value.replace(/[,;]/g, ' ').trim(); curCfg().partyInvite = invSlots.filter(Boolean).join(','); save(); };
-        f.appendChild(inp); c.appendChild(f);
-      });
-    }
-    if (role === 'MEMBER') c.appendChild(mkText('Tên chủ tổ đội (chỉ đồng ý lời mời từ người này)', 'partyLeader', 'VD: Age Ông Ngoại'));
-    p.appendChild(c);
-
-    c = card('🔨 Chế phôi Tím + khảm dòng');
-    c.appendChild(mkCheck('Bật chế phôi (đồ trắng/xanh cấp 10, Huyền Tinh c5 → 6 dòng 100%)', 'craftOn'));
-    c.appendChild(mkCheck('Chạy thử: chỉ ghi nhật ký, CHƯA tốn tài nguyên', 'craftDry'));
-    c.appendChild(grid([mkNum('Số món chế tối đa mỗi ngày', 'craftMax', 'món', 100), mkNum('Số dòng cần khảm mỗi phôi', 'craftLines', '1–6', 6),
-      mkNum('Trần yêu cầu Sức mạnh', 'craftCapStr', '0 = theo điểm tiềm năng', 100000), mkNum('Trần yêu cầu Thân pháp', 'craftCapAgi', '0 = theo điểm tiềm năng', 100000)]));
-    c.appendChild(el('div', 'hint', 'Mỗi loại đồ: chọn hệ được chế và các dòng khảm theo thứ tự ưu tiên (bấm lần lượt, bấm lại để bỏ).'));
-    CRAFT_TYPES.forEach(function (t) {
-      var key = t[0];
-      var box = el('div', 'craft-type'); box.appendChild(el('b', '', esc(t[1])));
-      var elems = parseKv(cfg.craftElems), prefs = parseKv(cfg.craftPrefs);
-      var ec = el('div', 'chips'); ec.appendChild(el('span', 'hint', 'Hệ: '));
-      CRAFT_ELEMS.forEach(function (e) {
-        var cp = el('span', 'chip' + ((elems[key] || '') === e[0] ? ' on' : ''), esc(e[1]));
-        cp.onclick = function () { var m = parseKv(curCfg().craftElems); m[key] = (m[key] === e[0]) ? '' : e[0]; curCfg().craftElems = buildKv(m); save(); renderSettings(); };
-        ec.appendChild(cp);
-      });
-      box.appendChild(ec);
-      var list = (prefs[key] || '').split(',').filter(function (x) { return x; });
-      var lc = el('div', 'chips'); lc.appendChild(el('span', 'hint', 'Dòng khảm: '));
-      CRAFT_LINES.forEach(function (ln) {
-        var idx = list.indexOf(ln[0]);
-        var cp = el('span', 'chip' + (idx >= 0 ? ' on' : ''), (idx >= 0 ? (idx + 1) + '. ' : '') + esc(ln[1]));
-        cp.onclick = function () {
-          var m = parseKv(curCfg().craftPrefs); var a = (m[key] || '').split(',').filter(function (x) { return x; });
-          var k = a.indexOf(ln[0]); if (k >= 0) a.splice(k, 1); else a.push(ln[0]);
-          m[key] = a.join(','); curCfg().craftPrefs = buildKv(m); save(); renderSettings();
-        };
-        lc.appendChild(cp);
-      });
-      box.appendChild(lc); c.appendChild(box);
-    });
+    c = card('Chuyển Sinh');
+    c.appendChild(grid([mkCheck('Tự Chuyển Sinh khi đủ cấp', 'autoCs', 'CS 1–10: cấp 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300')]));
     p.appendChild(c);
     p.scrollTop = keepScroll;
   }
 
-  // ---- tab an & nhe may ----
   function renderHide() {
     var p = $('#tab-hid'); p.innerHTML = ''; var h = S.config.hide;
     var c = card('Ẩn game nhanh');
@@ -577,6 +483,10 @@
   function whereNow(x) {
     if (!x) return '';
     if (x.dead) return badge('bad', '💀 Đã chết');
+    if (x.luaTrai) return badge('ok', '🔥 Lửa Trại');
+    if (x.bossHk) return badge('ok', '👑 Đánh Boss Hoàng Kim');
+    if (x.act === 'bossTuan') return badge('ok', '🐉 Boss tuần');
+    if (x.act === 'tongSu') return badge('ok', '🥋 Tông Sư');
     var st = String(x.stage || '').trim(), fl = x.floor ? ('tầng ' + x.floor) : '';
     if (x.noi === 'thap' && !x.tower) x.tower = true;
     if (x.boat || x.noi === 'thuyen') return badge('ok', '⛵ Đang đi thuyền (Phong Lăng Độ)');
@@ -609,32 +519,23 @@
       h += '<td>' + (THUMB[i] ? '<img class="th" data-th="' + i + '" src="' + THUMB[i] + '">' : '<span class="hint" data-thn="' + i + '">—</span>') + '</td>';
       h += '<td>' + (on ? badge('ok', 'BẬT') : badge('off', 'tắt')) + '</td>';
       if (!x) {
-        h += '<td colspan="19" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
+        h += '<td colspan="12" class="l hint">Chờ dữ liệu từ game… (đăng nhập vào game và bật Auto, thường sau vài chục giây)</td><td>' + (tl ? ago(tl.t) : '—') + '</td></tr>';
         rows.push(h); return;
       }
-      h += '<td>' + (x.lvl ? x.lvl + (x.cs > 0 ? ' <span class="hint">CS ' + x.cs + '</span>' : '') : '—') + '</td>';
-      h += '<td title="Kinh nghiệm mỗi giờ (game tự tính)' + (x.xpp != null ? ' · cấp hiện tại ' + x.xpp + '%' : '') + '">' + (x.xph != null ? '<b>' + fmtK(x.xph) + '</b>/h' + (x.xpp != null ? ' <span class="hint">' + x.xpp + '%</span>' : '') : '<span class="hint">—</span>') + '</td>';
+      h += '<td>' + (x.lvl ? x.lvl + (x.cs > 0 ? ' <span class="hint">CS ' + x.cs + '</span>' : '') + (x.csNeed && x.lvl >= x.csNeed ? ' ' + badge('ok', 'đủ CS') : '') : '—') + '</td>';
       h += '<td class="l">' + whereNow(x) + '</td>';
-      h += '<td>' + (x.towerMax ? ('<b>' + x.towerMax + '</b> <span class="hint">(+' + Math.max(0, x.towerMax - (x.towerStart || x.towerMax)) + ' hôm nay)</span>') : '<span class="hint">—</span>') + '</td>';
-      h += '<td>' + (x.dtDu ? badge('ok', '✔ ' + x.dtToday + '/' + x.dtMax) : badge('no', x.dtToday + '/' + x.dtMax)) + '</td>';
+      h += '<td>' + (x.dtToday >= x.dtMax ? badge('ok', '✔ ' + x.dtToday + '/' + x.dtMax) : badge('no', x.dtToday + '/' + x.dtMax)) + '</td>';
       h += '<td>' + num(x.ldt) + '</td>';
-      h += '<td>' + (x.bossHk >= 4 ? badge('ok', x.bossHk + '/4') : badge('no', (x.bossHk || 0) + '/4')) + '</td>';
-      h += '<td>' + (x.pbMax ? (x.pbCon > 0 ? badge('no', 'Còn ' + x.pbCon + '/' + x.pbMax) : badge('ok', '✔ Hết lượt')) : yn(x.pbDone)) + '</td>';
-      var pld = x.pld; h += '<td>' + (pld == null ? badge('off', '—') : (pld > 0 ? badge('no', 'Còn ' + pld) : badge('ok', '✔ Xong'))) + '</td>';
-      h += '<td>' + (x.stDone ? ((x.lb || 0) > 0 ? '<span class="b no fixbtn" data-fix="' + i + '|stx" title="Game vẫn còn Lệnh Bài Sát Thủ trong túi. Bấm để bỏ đánh dấu xong và làm tiếp" style="cursor:pointer">Xong? còn LB ' + x.lb + ' ⟲</span>' : badge('ok', '✔ Xong')) : badge('no', 'LB ' + (x.lb || 0))) + '</td>';
-      h += '<td>' + yn(x.quaDone) + '</td>';
-      h += '<td>' + yn(x.khanDone) + '</td>';
-      h += '<td>' + esc(d.daiHongBao || '—') + ' · ' + esc(d.hongBao || '—') + '</td>';
-      h += '<td>' + esc(d.knbSummary || '—') + '</td>';
-      h += '<td class="l" title="KNB · KNB khóa · lượng (vạn)">' + (x.knb != null || x.luong != null ? '<b>' + num(x.knb) + '</b> · 🔒 ' + num(x.knbk) + (x.luong != null ? ' · ' + num(x.luong) + ' vạn' : '') : '—') + '</td>';
-      var qN = quyToday(i); h += '<td>' + (qN ? '<span class="b ok" title="Số lần nhặt đồ quý hôm nay (Hoàng Kim / Đồ phổ / đồ đặc biệt)">⭐ ' + qN + '</span>' : '<span class="hint">0</span>') + '</td>';
-      h += '<td>' + (x.mailOn ? yn(x.mailDone, '✔ Đã gửi', '✘ Chưa') : badge('off', '—')) + '</td>';
+      h += '<td>' + (x.pbCon > 0 ? badge('no', 'Còn ' + x.pbCon) : badge('ok', '✔ Hết lượt')) + '</td>';
+      h += '<td>' + yn(x.ts) + '</td><td>' + yn(x.bt) + '</td><td>' + yn(x.lk) + '</td><td>' + yn(x.dd) + '</td>';
+      h += '<td>' + (x.towerBest || '—') + '</td>';
+      h += '<td class="l"><b>' + num(x.knb) + '</b> · ' + fmtK(x.gold) + '</td>';
       h += '<td class="act" title="' + esc(d.actionStatus || '') + '">' + esc((d.actionStatus || '').replace(/^🤖\s*/, '').slice(0, 70)) + '</td>';
       h += '<td>' + ago(tl.t) + '</td></tr>';
       rows.push(h);
     });
     p.innerHTML = '<div class="ovsum"><div class="card">Đang mở<br><b>' + openN + '</b> / ' + S.config.accounts.length + '</div><div class="card">Auto đang bật<br><b>' + autoN + '</b></div></div>' +
-      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Màn hình</th><th>Auto</th><th>Cấp</th><th title="Kinh nghiệm mỗi giờ">KN/giờ</th><th class="l">Đang ở / làm gì</th><th title="Tầng tháp cao nhất đã thấy · số tầng leo được trong ngày (tính từ tầng cuối hôm qua)">Tháp (tầng)</th><th>Dã Tẩu (nhiệm vụ)</th><th>Lệnh bài Dã Tẩu (túi)</th><th>Boss Hoàng Kim</th><th>Phó bản</th><th>Phong Lăng Độ</th><th>Sát Thủ</th><th>Quà</th><th>Khấn tượng</th><th>Đại HB · HB</th><th>KNB mua</th><th class="l">KNB · khóa · Lượng</th><th title="Đồ quý nhặt hôm nay">Đồ quý</th><th>Thư</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
+      (rows.length ? '<div class="ovwrap"><table class="ov"><thead><tr><th class="l">Tài khoản</th><th>Màn hình</th><th>Auto</th><th>Cấp</th><th class="l">Đang ở / làm gì</th><th>Dã Tẩu</th><th>Lệnh bài Dã Tẩu</th><th>Phó bản</th><th>Tông Sư</th><th>Boss tuần</th><th>Linh khí</th><th>Điểm danh</th><th>Tháp (cao nhất)</th><th class="l">KNB · vàng</th><th class="l">Đang làm</th><th>Cập nhật</th></tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' :
         '<div class="card">Chưa có acc nào đang mở. Vào tab <b>🎮 Game</b> hoặc <b>Điều khiển</b> để mở game.</div>') +
       '<div class="hint" style="margin-top:8px">Bấm vào một dòng để xem game của acc đó. Số liệu cập nhật tự động; dòng mờ = chưa có dữ liệu mới trong 5 phút.</div>';
     var w = p.querySelector('.ovwrap'); if (w) w.scrollLeft = keep;
