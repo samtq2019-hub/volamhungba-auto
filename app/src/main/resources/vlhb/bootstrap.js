@@ -207,29 +207,33 @@
 
   // Chuyển Sinh: CS 1–10 cấp 100; 11–50: 150; 51–100: 180; 101–150: 200; 151–200: 220; 201–250: 250; 251–300: 280; 301–500: 300
   function csNeed(next) { return next <= 10 ? 100 : next <= 50 ? 150 : next <= 100 ? 180 : next <= 150 ? 200 : next <= 200 ? 220 : next <= 250 ? 250 : next <= 300 ? 280 : 300; }
+  function csReady() { var s = S(); if (!s) return false; var reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0; return (s.lvl | 0) >= csNeed(reb + 1); }
   async function taskCs() {
-    var s = S(), reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, need = csNeed(reb + 1);
+    var s = S(), reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, need = csNeed(reb + 1), lv0 = s.lvl | 0;
     if ((s.lvl | 0) < need) return false;
     if (!cfg.autoCs) { if (Date.now() - (A.csOffT || 0) > 30 * 60e3) { A.csOffT = Date.now(); log('[Chuyển Sinh] Đã đủ cấp ' + need + ' để lên CS ' + (reb + 1) + ' nhưng mục "Tự Chuyển Sinh" đang TẮT (bật trong Cài đặt)'); } return false; }
-    if (Date.now() - A.csT < 5 * 60e3) return false;
+    if (Date.now() - A.csT < 60e3) return false;
     A.csT = Date.now();
     log('[Chuyển Sinh] Đủ cấp (' + s.lvl + '/' + need + ') → Chuyển Sinh lần ' + (reb + 1));
     await closeModal();
     var t = $('#tabs [data-t="char"]'); if (t) { t.click(); await sl(900); } else log('[Chuyển Sinh] Không thấy tab Nhân vật');
     var b = $('#bReb');
     if (!b) b = Array.prototype.filter.call(document.querySelectorAll('button'), function (x) { return vis(x) && /^\W*Chuyển Sinh\b/i.test(txt(x)) && !/lần/i.test(txt(x)); })[0];
-    if (!b || !vis(b) || b.disabled) { log('[Chuyển Sinh] Không bấm được nút "Chuyển Sinh" ở tab Nhân vật (' + (!b ? 'không thấy nút' : b.disabled ? 'nút đang mờ' : 'nút bị ẩn') + ') – thử lại sau 5 phút'); return true; }
+    if (!b || !vis(b) || b.disabled) { log('[Chuyển Sinh] Không bấm được nút "Chuyển Sinh" ở tab Nhân vật (' + (!b ? 'không thấy nút' : b.disabled ? 'nút đang mờ' : 'nút bị ẩn') + ') – thử lại sau 1 phút'); return true; }
     b.click(); await sl(1300);
     // Bảng "Chuyển sinh x/500 lần" → nút "Chuyển sinh lần N" → hộp xác nhận của trình duyệt (confirm) "… Tiếp tục?" → OK
-    var c = Array.prototype.filter.call(document.querySelectorAll('#modal button, #mBody button, [role=dialog] button'), function (x) { return vis(x) && !x.disabled && /Chuyển sinh lần\s*\d+/i.test(txt(x)); })[0];
+    // nút trong bảng là #gReborn: chưa đủ cấp thì mờ và ghi "Cần cấp 100 (hiện cấp 18)", đủ cấp thì ghi "Chuyển sinh lần N"
+    var gr = $('#gReborn');
+    if (gr && vis(gr) && gr.disabled) { log('[Chuyển Sinh] Game chưa cho Chuyển Sinh: "' + txt(gr) + '"'); await closeModal(); return true; }
+    var c = (gr && vis(gr) && !gr.disabled) ? gr : Array.prototype.filter.call(document.querySelectorAll('#modal button, #mBody button, [role=dialog] button'), function (x) { return vis(x) && !x.disabled && /Chuyển sinh lần\s*\d+/i.test(txt(x)); })[0];
     if (!c) { log('[Chuyển Sinh] Không thấy nút "Chuyển sinh lần …" (chưa đủ cấp?) · ' + txt($('#mBody')).slice(-160)); await closeModal(); return true; }
     var okConfirm = false, cf = window.confirm;
     window.confirm = function (msg) { if (/Chuyển sinh/i.test(String(msg))) { okConfirm = true; return true; } return cf.apply(window, arguments); };
     try { c.click(); } finally { setTimeout(function () { window.confirm = cf; }, 300); }
     await sl(3000);
     var reb2 = (S().rw && S().rw.stat && S().rw.stat.reborn) | 0;
-    if (reb2 > reb) { log('[Chuyển Sinh] CS ' + reb + ' → ' + reb2 + ' (cấp ' + s.lvl + ' → ' + S().lvl + ')'); alertU('Chuyển Sinh', 'Đã lên CS ' + reb2); A.mcLvl = -1; }
-    else log('[Chuyển Sinh] Đã bấm "' + txt(c) + '"' + (okConfirm ? ' + OK' : ' (không thấy hộp xác nhận)') + ' nhưng CS chưa tăng – thử lại sau 5 phút');
+    if (reb2 > reb) { log('[Chuyển Sinh] CS ' + reb + ' → ' + reb2 + ' (cấp ' + lv0 + ' → ' + S().lvl + ')'); alertU('Chuyển Sinh', 'Đã lên CS ' + reb2); A.mcLvl = -1; }
+    else log('[Chuyển Sinh] Đã bấm "' + txt(c) + '"' + (okConfirm ? ' + OK' : ' (không thấy hộp xác nhận)') + ' nhưng CS chưa tăng – thử lại sau 1 phút');
     await closeModal();
     return true;
   }
@@ -326,6 +330,9 @@
       var ltWant = cfg.luaTrai && luaTraiOn() && !done(luaTraiKey());
       var ltOn = cfg.luaTrai && luaTraiOn();
       function hkNew() { return gbA && A.hkKey !== 'hk' + (gbA.spawnTime || gbA.expireT || gbA.name); }
+
+      // Chuyển Sinh ưu tiên: đủ cấp là làm ngay (kể cả đang Lửa Trại / đánh boss), chỉ đợi khi đang ở trong phó bản / tầng tháp hoặc bạn đang thao tác
+      if (cfg.autoCs && !inDg && !userBusy() && csReady()) { if (await taskCs()) return; }
 
       // việc đang làm
       if (A.act) {
