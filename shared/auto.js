@@ -35,7 +35,7 @@
   function vnDay() { var d = vn(); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
 
   // ---------- trạng thái ----------
-  var A = { busy: false, act: '', actT: 0, actKey: '', userT: 0, status: '', lastMainSet: 0, csT: 0, pdT: 0, uiFail: {} };
+  var A = { busy: false, act: '', actT: 0, actKey: '', userT: 0, status: '', lastMainSet: 0, csT: 0, pdT: 0, mcLvl: -1, uiFail: {} };
   ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach(function (ev) {
     document.addEventListener(ev, function (e) { if (e.isTrusted) A.userT = Date.now(); }, true);
   });
@@ -84,12 +84,12 @@
         setDone('dd');
       }
     }
-    if (cfg.mocCap && !done('mc')) {
+    if (cfg.mocCap && A.mcLvl !== (s.lvl | 0)) {
+      A.mcLvl = s.lvl | 0;
       if (await openGift('lvms')) {
         var bm = bodyBtns(/^Nhận/i).filter(function (x) { return !/Đã nhận/i.test(txt(x)); });
         for (var j = 0; j < bm.length && j < 10; j++) { bm[j].click(); await sl(900); }
         if (bm.length) log('[Quà] Mốc cấp: nhận ' + bm.length + ' mốc · ' + toastTxt());
-        setDone('mc');
       }
     }
     if (cfg.ruongPd && Date.now() - A.pdT > 3600e3) {
@@ -116,14 +116,23 @@
     var want = Math.min(5, cfg.ldtSo | 0); if (want <= 0 || done('ldt')) return;
     await closeModal();
     var k = $('#u20ktc'); if (!k) return; k.click(); await sl(900);
+    function rowInfo() {
+      var b = $('#mBody [data-ktc="ldt"]'); if (!b) return null;
+      var row = b.parentElement; for (var i = 0; i < 5 && row && !/Hôm nay/.test(txt(row)); i++) row = row.parentElement;
+      var m = txt(row).match(/Hôm nay\s*(\d+)\s*\/\s*(\d+)/);
+      return { b: b, bought: m ? +m[1] : -1, cap: m ? +m[2] : 5 };
+    }
     for (var n = 0; n < 6; n++) {
-      var b = $('#mBody [data-ktc="ldt"]'); if (!b) break;
-      var row = b.parentElement; for (var i = 0; i < 4 && row && txt(row).length < 20; i++) row = row.parentElement;
-      var m = txt(row).match(/Hôm nay\s*(\d+)\s*\/\s*(\d+)/); var bought = m ? +m[1] : 0, cap = m ? +m[2] : 5;
-      if (bought >= Math.min(want, cap)) { setDone('ldt'); break; }
+      var r = rowInfo(); if (!r || r.bought < 0) { log('[KTC] Không đọc được số Lệnh Bài Dã Tẩu đã mua hôm nay'); setDone('ldt'); break; }
+      if (r.bought >= Math.min(want, r.cap)) { setDone('ldt'); break; }
       var s = S(); if ((s.knb | 0) < 100 + (cfg.knbGiu | 0)) { log('[KTC] Không đủ KNB để mua Lệnh Bài Dã Tẩu (giữ ' + (cfg.knbGiu | 0) + ')'); setDone('ldt'); break; }
-      b.click(); await sl(1500);
-      log('[KTC] Mua 1 Lệnh Bài Dã Tẩu (100 KNB) – hôm nay ' + (bought + 1) + '/' + cap);
+      var knb0 = s.knb;
+      r.b.click();
+      var ok = false;
+      for (var w = 0; w < 10 && !ok; w++) { await sl(400); var r2 = rowInfo(); ok = (r2 && r2.bought > r.bought) || S().knb < knb0; }
+      if (!ok) { log('[KTC] Bấm mua Lệnh Bài Dã Tẩu nhưng game không nhận – dừng hôm nay'); setDone('ldt'); break; }
+      await sl(600);
+      log('[KTC] Mua 1 Lệnh Bài Dã Tẩu (100 KNB) – hôm nay ' + (r.bought + 1) + '/' + r.cap);
     }
     await closeModal();
   }
@@ -139,14 +148,14 @@
       startAct('bossTuan', 100e3); log('[Boss tuần] Khiêu chiến (còn ' + con + ' lượt tuần)');
       return true;
     }
-    setDone('bt'); await closeModal(); return false;
+    log('[Boss tuần] Hết lượt tuần này' + (con > 0 ? ' (nút không bấm được)' : '')); setDone('bt'); await closeModal(); return false;
   }
   async function taskTongSu() {
     if (!cfg.tongSu || done('ts')) return false;
     if (!(await openAct('Tông Sư'))) return false;
     var b = bodyBtns(/^Khiêu chiến/i)[0];
-    if (b) { await setMode('farm', 'Tông Sư'); b.click(); await sl(1500); await closeModal(); startAct('tongSu', 120e3); log('[Tông Sư] Khiêu chiến'); return true; }
-    setDone('ts'); await closeModal(); return false;
+    if (b) { await setMode('farm', 'Tông Sư'); b.click(); await sl(1500); await closeModal(); startAct('tongSu', 60e3); log('[Tông Sư] Khiêu chiến'); return true; }
+    log('[Tông Sư] Hết lượt khiêu chiến hôm nay'); setDone('ts'); await closeModal(); return false;
   }
 
   // ---------- sự kiện theo giờ ----------
