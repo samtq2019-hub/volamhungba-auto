@@ -82,9 +82,20 @@
   function zoneOk(i) { var f = g('zoneOpen'); return typeof f === 'function' && !!f(i); }
   function zoneName(i) { var Z = g('ZONES'); return Z && Z[i] ? Z[i].n : 'bãi ' + i; }
   function bestZone() { var f = g('bestZoneIdx'); return typeof f === 'function' ? f() : -1; }
+  // số lần trọng thương gần đây (game tự ghi R._fieldDeathTs; 3 lần / 60 giây thì game NGỪNG tự quay lại bãi, nhân vật đứng ở thành)
+  function deathsIn(ms) { var R = g('R'), a = (R && R._fieldDeathTs) || [], n = Date.now(); return a.filter(function (t) { return n - t < ms; }).length; }
   function farmTarget() {
+    var t = farmTarget0();
+    if (A.downUntil > Date.now() && A.downZone >= 0 && t > A.downZone) return A.downZone;
+    return t;
+  }
+  function farmTarget0() {
     var m = parseInt(cfg.farmMap, 10); if (isNaN(m)) m = -2;
-    if (m === -2) return zoneNow();
+    if (m === -2) {
+      if (A.downUntil > Date.now() && A.downZone >= 0) return Math.min(zoneNow(), A.downZone);
+      if (A.downFrom >= 0) { var f = A.downFrom; if (zoneNow() === f || !zoneOk(f)) { A.downFrom = -1; return zoneNow(); } return f; }   // hết 30 phút → về lại bãi cũ
+      return zoneNow();
+    }
     if (m >= 0) { if (zoneOk(m)) return m; if (A.fmWarn !== m) { A.fmWarn = m; log('[Luyện công] Chưa đủ cấp vào ' + zoneName(m) + ' → tạm luyện ở ' + zoneName(bestZone()) + ' (bãi tốt nhất theo cấp)'); } }
     return bestZone();
   }
@@ -118,7 +129,9 @@
       if (await pickZone(t, m === -2)) log('[Luyện công] ' + (town ? 'Rời thành → ' : '') + 'tới bãi ' + zoneName(t) + (why ? ' (' + why + ')' : ''));
       else log('[Luyện công] Không bấm được bãi ' + zoneName(t) + ' trong bảng Bản đồ luyện công');
     }
-    if (m === -1) await setAutoMap(true); else if (m >= 0) await setAutoMap(false);
+    if (A.downUntil > Date.now()) await setAutoMap(false);                      // đang tạm xuống bãi thấp: tắt Tự đổi bãi để game không kéo lên lại
+    else if (m === -1) await setAutoMap(true); else if (m >= 0) await setAutoMap(false);
+    else if (A.downAuto != null) { await setAutoMap(!!A.downAuto); A.downAuto = null; }
     A.farmT = Date.now(); return true;
   }
   function thapWant() {
@@ -487,7 +500,11 @@
             st('Đang đánh Boss Hoàng Kim ' + gbA.name + ' (' + Math.round(100 * gbA.hp / gbA.max) + '%)'); return;
           }
         } else if (A.act === 'bossTg') {
-          if (!tgA || now - A.actT > 30 * 60e3) { A.tgKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('Boss Thế Giới đã bị hạ'); return; } }
+          var Rb = g('R');
+          if (tgA && Rb && Rb.town && now - A.actT > 20e3 && deathsIn(120e3) >= 2) {
+            A.tgKey = A.actKey; A.tgDie = A.actKey; log('[Boss TG] Bị hạ gục liên tục ở ' + (tgA.zoneName || 'bãi boss') + ' – boss quá mạnh, bỏ qua lượt này');
+            if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('bỏ Boss Thế Giới'); return; }
+          } else if (!tgA || now - A.actT > 30 * 60e3) { A.tgKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('Boss Thế Giới đã bị hạ'); return; } }
           else if (hkNew()) { A.act = ''; }                       // Boss HK ưu tiên hơn
           else { st('Đang đánh Boss Thế Giới ' + (tgA.name || tgA.bossName || '')); return; }
         } else if (A.act === 'luaTrai') {
@@ -523,12 +540,12 @@
         await closeModal(); setDone(luaTraiKey()); startAct('luaTrai'); log('[Lửa Trại] Tới Quảng Trường Ba Lăng Huyện (tới phút 30)'); return;
       }
       // 3) Boss Thế Giới (luân phiên mỗi 30 phút, top 10 sát thương có quà)
-      if (tgA && canLeave && A.tgKey !== 'tg' + (tgA.roundId || tgA.spawnAt || tgA.name)) {
+      if (tgA && canLeave && A.tgKey !== 'tg' + (tgA.roundId || tgA.spawnAt || tgA.name) && !tgTooHigh(tgA)) {
         A.actKey = 'tg' + (tgA.roundId || tgA.spawnAt || tgA.name); A.tgKey = A.actKey;
         await setMode('farm', 'Boss Thế Giới');
         var went = false;
         if (await openAct('Boss Thế Giới')) {
-          var bt = bodyBtns(/Dịch Chuyển|Tới|Đến|Tham chiến|Tham gia|Khiêu chiến|Vào/i).filter(function (x) { return x.id !== 'wb16OpenSummaryBtn'; })[0];
+          var bt = $('#wb16Tp'); if (!vis(bt) || bt.disabled) bt = bodyBtns(/Dịch Chuyển|Tới|Đến|Tham chiến|Tham gia|Khiêu chiến|Vào/i).filter(function (x) { return x.id !== 'wb16OpenSummaryBtn'; })[0];
           if (bt) { bt.click(); await sl(1500); went = true; }
           else log('[Boss TG] Không thấy nút đi tới boss. Nút đang có: ' + Array.prototype.map.call(document.querySelectorAll('#mBody button'), function (x) { return (x.id || '') + ':' + txt(x).slice(0, 30); }).filter(function (x) { return !/Phó bản|Tống Kim|Phong Hỏa|Công Thành|Đi thuyền|Tháp|Tông Sư|Boss|Đấu Trường|Bang Hội|Đồng hành|Linh khí|Lửa Trại/.test(x); }).join(' | '));
         }
@@ -555,7 +572,8 @@
       if (!A.lastMainSet) { A.lastMainSet = now; await goMain('chế độ chính'); return; }
       // 9) đang Luyện Công mà đứng ở thành (sau Lửa Trại…) / sai bãi → về bãi
       var R2 = g('R');
-      if (s.mode === 'farm' && !ltOn && now - (A.farmT || 0) > 60e3 && R2 && !R2.dg && (R2.town || (parseInt(cfg.farmMap, 10) !== -2 && farmTarget() >= 0 && zoneNow() !== farmTarget()))) {
+      if (s.mode === 'farm' && deathGuard(now)) { A.farmT = now; await goFarm('bị hạ gục liên tục'); return; }
+      if (s.mode === 'farm' && !ltOn && now - (A.farmT || 0) > 60e3 && R2 && !R2.dg && (R2.town || ((parseInt(cfg.farmMap, 10) !== -2 || A.downUntil > now || A.downFrom >= 0) && farmTarget() >= 0 && zoneNow() !== farmTarget()))) {
         A.farmT = now; await goFarm(R2.town ? 'đang đứng ở thành' : 'về bãi đã chọn'); return;
       }
       // 10) chống kẹt: Luyện Công mà lâu không hạ được quái
@@ -563,6 +581,24 @@
       st('Đang ' + ({ quest: 'làm Nhiệm Vụ', farm: 'luyện công', dg: 'đi phó bản', tower: 'leo tháp' }[s.mode] || s.mode));
     } catch (e) { log('[Auto] Lỗi: ' + (e && e.message || e)); }
     finally { A.busy = false; }
+  }
+
+  function tgTooHigh(b) {
+    var zi = g('zoneIdx'), z = typeof zi === 'function' && b.zoneIdx ? zi(b.zoneIdx) : -1;
+    if (z < 0 || zoneOk(z)) return false;
+    var k = 'tg' + (b.roundId || b.spawnAt || b.name);
+    if (A.tgSkipLog !== k) { A.tgSkipLog = k; log('[Boss TG] ' + (b.name || 'Boss') + ' ở ' + (b.zoneName || zoneName(z)) + ' (bãi cấp ' + (((g('ZONES') || [])[z] || {}).lo || '?') + '+) – nhân vật chưa đủ cấp vào bãi này, bỏ qua (vào là bị hạ liên tục)'); }
+    return true;
+  }
+  // bị hạ gục liên tục ở bãi → game dừng tự quay lại bãi → xuống bãi thấp hơn 1 bậc trong 30 phút
+  function deathGuard(now) {
+    var R = g('R'); if (!R || !R.town || deathsIn(90e3) < 3 || now - (A.downT || 0) < 120e3) return false;
+    var cur = zoneNow(), base = A.downUntil > now && A.downZone >= 0 ? Math.min(cur, A.downZone) : cur;
+    var lower = Math.max(0, base - 1);
+    if (!(A.downFrom >= 0)) { A.downFrom = cur; var s0 = S(); A.downAuto = s0 ? s0.autoMap !== false : null; }
+    A.downT = now; A.downZone = lower; A.downUntil = now + 30 * 60e3;
+    log('[Luyện công] Bị hạ gục ' + deathsIn(90e3) + ' lần liên tiếp ở ' + zoneName(cur) + ' (game đã dừng tự quay lại bãi) → xuống ' + zoneName(lower) + ' 30 phút');
+    return true;
   }
 
   // ---------- chống kẹt ở bãi ----------
