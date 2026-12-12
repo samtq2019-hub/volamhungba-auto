@@ -1,0 +1,46 @@
+{
+  "name": "volamhungba-pc",
+  "version": "1.0.0",
+  "description": "VL Hung Ba - ban PC (auto + an game)",
+  "main": "main.js",
+  "author": "volamhungba",
+  "license": "UNLICENSED",
+  "scripts": {
+    "extract": "node extract.js",
+    "start": "node extract.js && electron .",
+    "dist": "node extract.js && electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "com.volamhungba.pc",
+    "productName": "VoLamHungBaPC",
+    "files": [
+      "main.js",
+      "preload-game.js",
+      "preload-panel.js",
+      "panel/**/*",
+      "gen/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "VoLamHungBaPC.exe",
+      "icon": "build/icon.ico"
+    },
+    "portable": {}
+  }
+}

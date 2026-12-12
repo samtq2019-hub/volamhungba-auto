@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<title>VL Hung Ba - Bang dieu khien</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">VL Hùng Bá <small id="ver"></small><small class="founder">Sáng lập: Thanh Tùng</small></div>
+    <div id="accList" class="acc-list"></div>
+    <div id="updBox" class="updbox" hidden></div>
+    <button id="btnHide" class="btn hide-btn">👁 Ẩn game</button>
+    <div id="hkWarn" class="warn" hidden>Phím tắt chưa đăng ký được – đổi phím ở tab "Ẩn &amp; nhẹ máy".</div>
+  </aside>
+  <main class="main">
+    <div id="bossBox" class="bossbar"></div>
+    <nav class="tabs">
+      <button data-tab="game" class="on">🎮 Game</button>
+      <button data-tab="grid">🧩 Nhiều acc</button>
+      <button data-tab="ov">📊 Tổng quan</button>
+      <button data-tab="ctl">Điều khiển</button>
+      <button data-tab="perf">⚙ Hiệu năng</button>
+      <button data-tab="set">🔎 Dò dữ liệu</button>
+      <button data-tab="not">🔔 Thông báo <span id="nBadge" class="nbadge" hidden></span></button>
+      <button data-tab="log">Nhật ký</button>
+      <button data-tab="hid">Ẩn &amp; nhẹ máy</button>
+    </nav>
+
+    <section id="tab-game" class="pane on gamepane">
+      <div id="gameHost" class="gamehost"><div id="gameMsg" class="gamemsg"></div></div>
+    </section>
+    <section id="tab-grid" class="pane gamepane gridpane">
+      <div id="gridBar" class="gridbar"></div>
+      <div id="gridHost" class="gridhost"></div>
+    </section>
+    <section id="tab-ov" class="pane"></section>
+    <section id="tab-ctl" class="pane"></section>
+    <section id="tab-perf" class="pane"></section>
+    <section id="tab-set" class="pane"></section>
+    <section id="tab-not" class="pane">
+      <div class="row"><span class="hint">Các sự kiện nổi bật (đồ vàng, thiếu tiền mua lệnh bài…). Không lẫn vào nhật ký.</span><button id="notClear" class="btn sm">🗑 Xóa tất cả</button></div>
+      <div class="card" id="dcBox">
+        <h3>💬 Discord</h3>
+        <label class="chk"><input type="checkbox" id="dcOn"> Gửi cả vào Discord</label>
+        <div class="row"><input type="text" id="dcUrl" placeholder="https://discord.com/api/webhooks/..." style="flex:1;min-width:260px"><button id="dcSave" class="btn sm">Lưu link</button><button id="dcTest" class="btn sm">Gửi thử</button></div>
+        <div class="hint">Báo khi nhặt đồ HKMP / Đồ Phổ / đồ đặc biệt, game đứng, mất mạng…</div>
+      </div>
+      <div id="notBox" class="logbox"></div>
+    </section>
+    <section id="tab-log" class="pane">
+      <div class="row"><select id="logFilter"></select><button id="logClear" class="btn sm">Xóa</button></div>
+      <div id="logBox" class="logbox"></div>
+    </section>
+    <section id="tab-hid" class="pane"></section>
+  </main>
+</div>
+<div id="toast" class="toast" hidden></div>
+<script src="panel.js"></script>
+</body>
+</html>
