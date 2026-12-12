@@ -326,7 +326,7 @@
       mkNum('Tạm dừng khi bạn tự bấm trong game (giây)', 'pauseSec', '', 600)]));
     c.appendChild(grid([mkSelect('🗺 Bãi Luyện Công', 'farmMap', [['-2', 'Giữ bãi đang chọn trong game'], ['-1', 'Theo cấp (bãi tốt nhất, tự đổi khi lên cấp)']].concat(ZONES_VN.map(function (n, i) { return [String(i), n]; }))),
       mkNum('Luyện công tới giờ này rồi Leo Tháp (0 = tắt)', 'thapTu', 'giờ VN, leo tới khi gục rồi về luyện công', 23)]));
-    c.appendChild(grid([mkCheck('🧲 Chống kẹt ở bãi', 'chongKet', '2 phút không hạ được quái: bật lại Tự đánh / sang bãi bên cạnh rồi quay lại; vẫn đứng thì tải lại trang (tối đa 30 phút/lần)')]));
+    c.appendChild(grid([mkCheck('🧲 Chống kẹt ở bãi', 'chongKet', 'Đứng yên không đánh 45 giây (không có quái ở gần / kẹt chỗ không đi tới quái / bãi không có quái) hoặc 2 phút không hạ được quái: bật lại Tự đánh → sang bãi bên cạnh rồi quay lại (2 lần) → tải lại trang (tối đa 30 phút/lần)')]));
     c.appendChild(el('div', 'hint', 'Xong mọi hoạt động (Lửa Trại, Boss, Phó bản, Tông Sư…) auto đưa nhân vật về đúng bãi này. Bãi chưa đủ cấp thì tạm luyện ở bãi tốt nhất.'));
     c.appendChild(el('div', 'hint', 'Phần đánh quái, mua thuốc, mặc / bán / sửa đồ, cộng điểm, trả – nhận Dã Tẩu: dùng bảng <b>Trợ Thủ</b> có sẵn của game. Auto này lo lịch hoạt động và chuyển chế độ.'));
     p.appendChild(c);

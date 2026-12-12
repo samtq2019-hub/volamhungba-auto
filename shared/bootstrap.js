@@ -52,7 +52,7 @@
   function doneKey() { var s = S(); return 'vlhb_done_' + (s ? s.name : '') + '_' + vnDay(); }
   function done(k) { try { return !!JSON.parse(localStorage.getItem(doneKey()) || '{}')[k]; } catch (e) { return false; } }
   function setDone(k) { try { var o = JSON.parse(localStorage.getItem(doneKey()) || '{}'); o[k] = Date.now(); localStorage.setItem(doneKey(), JSON.stringify(o)); } catch (e) {} }
-  function st(m) { if (A.status !== m) { A.status = m; log('[Auto] ' + m); } }
+  function st(m) { if (A.status !== m) { var a = String(m).replace(/\d+/g, '#'); A.status = m; if (a !== A.stLog) { A.stLog = a; log('[Auto] ' + m); } } }
 
   // ---------- thao tác giao diện ----------
   async function closeModal() { var c = $('#mClose'); if (vis($('#modal')) && c) { c.click(); await sl(350); } }
@@ -567,27 +567,33 @@
 
   // ---------- chống kẹt ở bãi ----------
   async function stuckFix(s, R, now) {
-    var k = s.totalKills | 0;
-    var farming = cfg.chongKet && s.mode === 'farm' && !A.act && R && !R.town && !R.dg && !R.tower && !R.tower2 && !(R.deadT > 0);
-    if (!farming || k !== A.stK || !A.stT) { A.stK = k; A.stT = now; A.stStep = 0; return false; }
-    var idle = now - A.stT;
-    if (A.stStep === 0 && idle > 120e3) {
-      A.stStep = 1; A.stT = now;
-      if (s.ctrl !== 'auto' && typeof g('setCtrl') === 'function') { g('setCtrl')('auto'); log('[Chống kẹt] 2 phút không hạ được quái – nhân vật đang điều khiển tay → bật lại Tự đánh'); return true; }
-      return await stuckHop('2 phút không hạ được quái');
+    var k = s.totalKills | 0, H = g('H');
+    var farming = cfg.chongKet && s.mode === 'farm' && !A.act && R && H && !R.town && !R.dg && !R.tower && !R.tower2 && !(R.deadT > 0);
+    if (!farming || k !== A.stK || !A.stT) { A.stStep = 0; A.stK = k; A.stT = now; A.stX = H && H.x; A.stY = H && H.y; return false; }
+    var idle = now - A.stT, moved = Math.hypot((H.x || 0) - (A.stX || 0), (H.y || 0) - (A.stY || 0));
+    // quái quanh nhân vật (giống bản đồ nhỏ): còn sống, gần (< 700), cùng vùng đi được với nhân vật
+    var en = (R.enemies || []).filter(function (e) { return e && e.hp > 0; });
+    var O = g('OBS'), same = g('obsSameComp');
+    var reach = (O && O.g && typeof same === 'function') ? en.filter(function (e) { return same(H.x, H.y, e.x, e.y); }).length : en.length;
+    var near = en.filter(function (e) { return Math.hypot(e.x - H.x, e.y - H.y) < 700; }).length;
+    var why = '';
+    if (idle > 30e3 && en.length === 0) why = 'không có quái nào trên bãi';
+    else if (idle > 30e3 && reach === 0) why = 'nhân vật kẹt ở chỗ không đi tới quái được';
+    else if (idle > 45e3 && moved < 40 && near === 0) why = 'đứng yên, không có quái ở gần';
+    else if (idle > 45e3 && moved < 40) why = 'đứng yên không đánh';
+    else if (idle > 120e3) why = '2 phút không hạ được quái';
+    if (!why) return false;
+    A.stT = now; A.stX = H.x; A.stY = H.y; A.stStep = (A.stStep | 0) + 1;
+    log('[Chống kẹt] ' + why + ' (' + Math.round(idle / 1000) + ' giây không hạ quái · quái gần ' + near + ' · đi tới được ' + reach + '/' + en.length + ')');
+    if (s.ctrl !== 'auto' && typeof g('setCtrl') === 'function') { g('setCtrl')('auto'); log('[Chống kẹt] Nhân vật đang điều khiển tay → bật lại Tự đánh'); return true; }
+    if (A.stStep <= 2) return await stuckHop(why);
+    var last = 0; try { last = +sessionStorage.getItem('vlhb_stuckReload') || 0; } catch (e) {}
+    if (now - last > 30 * 60e3) {
+      try { sessionStorage.setItem('vlhb_stuckReload', String(now)); } catch (e) {}
+      log('[Chống kẹt] Đổi bãi 2 lần vẫn đứng (game có thể bị đơ / lag) → tải lại trang'); alertU('Chống kẹt', 'Nhân vật đứng yên lâu ở bãi, auto đã tải lại trang game.');
+      setTimeout(function () { try { location.reload(); } catch (e) {} }, 1500); return true;
     }
-    if (A.stStep === 1 && idle > 120e3) { A.stStep = 2; A.stT = now; return await stuckHop('vẫn không hạ được quái'); }
-    if (A.stStep === 2 && idle > 180e3) {
-      A.stStep = 3; A.stT = now;
-      var last = 0; try { last = +sessionStorage.getItem('vlhb_stuckReload') || 0; } catch (e) {}
-      if (now - last > 30 * 60e3) {
-        try { sessionStorage.setItem('vlhb_stuckReload', String(now)); } catch (e) {}
-        log('[Chống kẹt] Đổi bãi vẫn đứng (game có thể bị đơ / lag mạng) → tải lại trang'); alertU('Chống kẹt', 'Nhân vật đứng yên lâu ở bãi, auto đã tải lại trang game.');
-        setTimeout(function () { try { location.reload(); } catch (e) {} }, 1500); return true;
-      }
-      log('[Chống kẹt] Vẫn đứng yên nhưng vừa tải lại trong 30 phút → chờ'); 
-    }
-    return false;
+    return await stuckHop(why);
   }
   async function stuckHop(why) {
     var cur = zoneNow(); if (cur < 0) return false;
