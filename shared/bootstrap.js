@@ -66,7 +66,7 @@
     return true;
   }
   async function setMode(m, why) {
-    var s = S(); if (!s || s.mode === m) return true; var from = s.mode;
+    var s = S(); if (!s || s.mode === m) return true; var from = s.mode || 'chưa rõ';
     var sw = $('#modeSw'); if (!sw) return false;
     sw.click(); await sl(500);
     var b = $('#mswMenu [data-msw="' + m + '"]'); if (!b) { sw.click(); return false; }
@@ -409,7 +409,8 @@
       var inDg = !!(R && R.dg);                  // đang ở trong 1 phó bản / tầng tháp: không ngắt giữa chừng
       var gbA = cfg.bossHk ? bossHkActive() : null;
       var tgA = cfg.bossTg ? bossTgActive() : null;
-      var ltWant = cfg.luaTrai && luaTraiOn() && !done(luaTraiKey());
+      // Lửa Trại: suốt 30 phút, hễ không đứng ở Quảng Trường (vừa vào lại game / tải lại trang / bị kéo đi) là quay lại
+      var ltWant = cfg.luaTrai && luaTraiOn() && A.act !== 'luaTrai';
       var ltOn = cfg.luaTrai && luaTraiOn();
       function hkNew() { return gbA && A.hkKey !== 'hk' + (gbA.spawnTime || gbA.expireT || gbA.name); }
 
@@ -456,11 +457,12 @@
         log('[Boss HK] Dịch chuyển tới ' + gbA.name + (gbA.spawnName ? ' tại ' + gbA.spawnName : '')); return;
       }
       // 2) Lửa Trại (00, 03, 06 … 21 giờ, 30 phút)
-      if ((ltWant || (A.ltBack && ltOn)) && canLeave) {
-        A.ltBack = false;
+      if (ltWant && canLeave) {
+        if (Date.now() - (A.ltTryT || 0) < 45e3) { st('Chờ quay lại Lửa Trại'); return; }   // đang giờ Lửa Trại: không làm việc khác
+        A.ltBack = false; A.ltTryT = Date.now();
         await setMode('farm', 'Lửa Trại');
         if (await openAct('Lửa Trại')) { var lb = $('#bLuaTraiGo'); if (lb && vis(lb)) { lb.click(); await sl(1500); } else log('[Lửa Trại] Không thấy nút Tới Quảng Trường'); }
-        await closeModal(); setDone(luaTraiKey()); startAct('luaTrai'); log('[Lửa Trại] Tới Quảng Trường Ba Lăng Huyện (đến phút 30)'); return;
+        await closeModal(); setDone(luaTraiKey()); startAct('luaTrai'); log('[Lửa Trại] Tới Quảng Trường Ba Lăng Huyện (tới phút 30)'); return;
       }
       // 3) Boss Thế Giới (luân phiên mỗi 30 phút, top 10 sát thương có quà)
       if (tgA && canLeave && A.tgKey !== 'tg' + (tgA.roundId || tgA.spawnAt || tgA.name)) {
