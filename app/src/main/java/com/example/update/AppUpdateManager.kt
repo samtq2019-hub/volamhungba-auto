@@ -46,8 +46,36 @@ class AppUpdateManager(private val context: Context) {
     val updateRepo: String = BuildConfig.UPDATE_REPO
     val isTestChannel: Boolean = BuildConfig.IS_TEST_CHANNEL
 
+    // Doc ban moi nhat qua link web github.com/<repo>/releases/latest (chuyen huong toi /releases/tag/vX.Y.Z):
+    // khong bi gioi han 60 lan/gio nhu api.github.com (loi HTTP 403). Khong doc duoc thi moi hoi API.
+    private val noRedirectClient: OkHttpClient by lazy { client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
+
+    private fun checkViaWebRedirect(): AppReleaseInfo? {
+        val req = Request.Builder()
+            .url("https://github.com/$updateRepo/releases/latest")
+            .header("User-Agent", "VLHungBa-Android/${BuildConfig.VERSION_NAME}")
+            .build()
+        noRedirectClient.newCall(req).execute().use { resp ->
+            val loc = resp.header("Location").orEmpty()
+            val tag = Regex("/releases/tag/([^/?#]+)").find(loc)?.groupValues?.get(1)?.trim().orEmpty()
+            if (tag.isBlank()) error("no-redirect")
+            val remoteVer = tag.removePrefix("v").removePrefix("V").trim()
+            if (!isRemoteNewer(remoteVer, BuildConfig.VERSION_NAME)) return null
+            return AppReleaseInfo(
+                repo = updateRepo,
+                isTestChannel = isTestChannel,
+                tagName = tag,
+                versionName = remoteVer,
+                releaseNotes = "",
+                apkDownloadUrl = "https://github.com/$updateRepo/releases/download/$tag/app-release.apk",
+                apkFileName = "volamhungba-$remoteVer.apk"
+            )
+        }
+    }
+
     suspend fun checkLatestRelease(): Result<AppReleaseInfo?> = withContext(Dispatchers.IO) {
         runCatching {
+            try { return@runCatching checkViaWebRedirect() } catch (e: Exception) { /* thu API ben duoi */ }
             val apiUrl = "https://api.github.com/repos/$updateRepo/releases/latest"
             val req = Request.Builder()
                 .url(apiUrl)
@@ -58,6 +86,7 @@ class AppUpdateManager(private val context: Context) {
             client.newCall(req).execute().use { resp ->
                 if (resp.code == 404) return@use null
                 if (!resp.isSuccessful) {
+                    if (resp.code == 403 || resp.code == 429) error("GitHub tạm chặn vì kiểm tra quá nhiều lần (HTTP ${resp.code}), vài phút sau thử lại")
                     error("HTTP ${resp.code} khi kiểm tra $updateRepo")
                 }
                 val body = resp.body?.string().orEmpty()

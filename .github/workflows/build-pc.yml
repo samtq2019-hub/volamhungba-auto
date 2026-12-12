@@ -48,4 +48,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete pc-latest --cleanup-tag -y --repo "${{ github.repository }}" || true
-          gh release create pc-latest pc/dist/VoLamHungBaPC.exe --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false --title "Ban PC moi nhat" --notes "${{ github.run_number }}"
+          echo "${{ github.run_number }}" > pc-build.txt
+          gh release create pc-latest pc/dist/VoLamHungBaPC.exe pc-build.txt --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false --title "Ban PC moi nhat" --notes "${{ github.run_number }}"

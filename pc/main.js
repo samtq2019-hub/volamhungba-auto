@@ -882,11 +882,24 @@ async function checkUpdate(manual) {
   const wasAvail = updState.state === 'available';
   if (manual) updSet('checking');
   try {
-    const r = await net.fetch('https://api.github.com/repos/' + REPO + '/releases/tags/pc-latest', { headers: { 'User-Agent': 'VoLamHungBaPC', Accept: 'application/vnd.github+json' } });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const j = await r.json();
-    const remote = parseInt(String(j.body || '').trim().replace(/[^\d]/g, ''), 10) || 0;
-    const asset = (j.assets || []).find((x) => /\.exe$/i.test(x.name));
+    // Doc so build tu file pc-build.txt dinh kem ban phat hanh (link tai truc tiep, KHONG bi gioi han 60 lan/gio nhu api.github.com -> loi HTTP 403).
+    // Ban phat hanh cu chua co file nay thi moi hoi API.
+    const base = 'https://github.com/' + REPO + '/releases/download/pc-latest/';
+    let remote = 0, asset = null;
+    try {
+      const t = await net.fetch(base + 'pc-build.txt', { headers: { 'User-Agent': 'VoLamHungBaPC' }, cache: 'no-store' });
+      if (t.ok) {
+        remote = parseInt(String(await t.text()).trim().replace(/[^\d]/g, ''), 10) || 0;
+        if (remote) asset = { browser_download_url: base + 'VoLamHungBaPC.exe', size: 0 };
+      }
+    } catch (eT) {}
+    if (!remote) {
+      const r = await net.fetch('https://api.github.com/repos/' + REPO + '/releases/tags/pc-latest', { headers: { 'User-Agent': 'VoLamHungBaPC', Accept: 'application/vnd.github+json' } });
+      if (!r.ok) throw new Error(r.status === 403 || r.status === 429 ? 'GitHub tạm chặn vì kiểm tra quá nhiều lần (HTTP ' + r.status + '), vài phút sau thử lại' : r.status === 404 ? 'Đang có bản mới được tạo, thử lại sau 1–2 phút' : 'HTTP ' + r.status);
+      const j = await r.json();
+      remote = parseInt(String(j.body || '').trim().replace(/[^\d]/g, ''), 10) || 0;
+      asset = (j.assets || []).find((x) => /\.exe$/i.test(x.name));
+    }
     if (!asset || !remote) throw new Error('Bản phát hành chưa có file exe');
     if (remote <= localBuild()) {
       if (manual) { updSet('latest', '', 8000); addLog(-1, 'Dang la ban moi nhat (build ' + localBuild() + ')'); }
