@@ -101,6 +101,7 @@ fun AutoConfigDialog(
     var pauseSecText by remember(tabIndex) { mutableStateOf(currentConfig.pauseSec.toString()) }
     var uyThacTuText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacTu.toString()) }
     var uyThacDenText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacDen.toString()) }
+    var dtGoldMaxText by remember(tabIndex) { mutableStateOf(currentConfig.dtGoldMax.toString()) }
     var statusNotice by remember(tabIndex) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(tabIndex, currentConfig.on) {
@@ -126,7 +127,8 @@ fun AutoConfigDialog(
         ruongPdMin = parseClamped(ruongPdMinText, 1_000_000),
         pauseSec = parseClamped(pauseSecText, 600),
         uyThacTu = parseClamped(uyThacTuText, 23),
-        uyThacDen = parseClamped(uyThacDenText, 23)
+        uyThacDen = parseClamped(uyThacDenText, 23),
+        dtGoldMax = parseClamped(dtGoldMaxText, 100_000)
     )
 
     Dialog(onDismissRequest = onDismiss) {
@@ -285,6 +287,11 @@ fun AutoConfigDialog(
                         AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 1) – tự dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
                         AutoCheckRow("🔥 Lửa Trại (ưu tiên 2) – 00, 03 … 21 giờ, 30 phút ở Quảng Trường Ba Lăng Huyện", draft.luaTrai, "hb_luaTrai") { draft = draft.copy(luaTrai = it) }
                         AutoCheckRow("🌍 Boss Thế Giới (ưu tiên 3) – top 10 sát thương có quà", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
+                    }
+                    HbSection("📜 Dã Tẩu – bỏ nhiệm vụ nộp nhiều tiền vạn") {
+                        AutoCheckRow("Tự đổi nhiệm vụ \"Nộp … lượng\" đắt (đổi ngay khi giao, giữ chuỗi, không Hủy)", draft.dtBoGold, "hb_dtBoGold") { draft = draft.copy(dtBoGold = it) }
+                        AutoNumberRow("Đổi khi phải nộp hơn", dtGoldMaxText, "vạn", 100_000, "hb_dtGoldMax") { dtGoldMaxText = it }
+                        AutoCheckRow("Ưu tiên đổi bằng 1 Lệnh Bài Dã Tẩu (hết thì đổi bằng 10 vạn lượng)", draft.dtDoiLdt, "hb_dtDoiLdt") { draft = draft.copy(dtDoiLdt = it) }
                     }
                     HbSection("Hằng ngày") {
                         AutoCheckRow("Nhận Điểm danh", draft.diemDanh, "hb_diemDanh") { draft = draft.copy(diemDanh = it) }

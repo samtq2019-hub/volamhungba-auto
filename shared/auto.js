@@ -26,7 +26,8 @@
     pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true,
     autoCs: false,                          // tự Chuyển Sinh khi đủ cấp
     partyRole: 'OFF', partyLeader: '', partyInvite: '',
-    uyThac: false, uyThacTu: 23, uyThacDen: 7,   // tự Ủy Thác từ giờ uyThacTu tới giờ uyThacDen (giờ VN, tối đa 12 giờ/ngày theo luật game); hết giờ tự vào lại game nhận thưởng   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
+    uyThac: false, uyThacTu: 23, uyThacDen: 7,
+    dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true,   // Dã Tẩu: đổi nhiệm vụ 'Nộp … lượng' đắt hơn dtGoldMax vạn (ưu tiên 1 Lệnh Bài, hết thì 10 vạn; luôn giữ chuỗi)   // tự Ủy Thác từ giờ uyThacTu tới giờ uyThacDen (giờ VN, tối đa 12 giờ/ngày theo luật game); hết giờ tự vào lại game nhận thưởng   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
   };
   var cfg = {};
@@ -338,6 +339,44 @@
     try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify({ x: { uyThac: true, ten: s.name, lvl: s.lvl, phai: s.fac, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0 }, actionStatus: 'Đang Ủy Thác' + (cfg.uyThac ? ' (tới ' + (cfg.uyThacDen | 0) + 'h)' : '') })); } catch (e) {}
     try { window.postMessage({ vlm: 'st', st: { o: 'uythac', ten: s.name } }, '*'); } catch (e) {}
   }
+
+  // ---------- Dã Tẩu: bỏ nhiệm vụ nộp nhiều tiền vạn ----------
+  // Game (khi bật "Tự trả / nhận") tự nộp tiền < 1 giây sau khi đủ tiền → canh riêng mỗi 0,4 giây.
+  // Đổi bằng hàm của nút "Đổi (1 LB)" (dtSwap: chỉ dùng khi còn Lệnh Bài, giữ chuỗi) hoặc nút "Đổi NV (10 vạn)" (dtSwapGold, giữ chuỗi). Không dùng "Hủy" (mất chuỗi).
+  var DTW = { t: 0, warnT: 0, inSwap: false, hist: [] };
+  function dtGoldCheck(fromHook) {
+    try {
+      if (DTW.inSwap || !cfg.on || !cfg.dtBoGold || !inGame() || utStandby() || vis($('#vliKickOverlay'))) return;
+      if (!fromHook && Date.now() - DTW.t < 1500) return;
+      var s = S(), dt = s.dt, task = dt && dt.task; if (!task || task.t !== 'gold') return;
+      var lim = Math.max(0, +cfg.dtGoldMax || 0) * 10000, cost = +task.cost || 0;
+      if (cost <= lim) return;
+      var R = g('R'); if (R && (R.tkBattle || R.ctcBattle || R.dautruong || R.tyvo || R.pvpMatch || R.soloMatch)) return;
+      var now = Date.now(); DTW.hist = DTW.hist.filter(function (t) { return now - t < 60e3; });
+      if (DTW.hist.length >= 15) return;   // phòng lặp: tối đa 15 lần đổi / phút
+      var ldt = (s.mats && s.mats.misc && s.mats.misc.ldt) | 0, swapL = g('dtSwap'), swapG = g('dtSwapGold'), SWAP_GOLD = g('DT_SWAP_GOLD') || 100000;
+      DTW.t = now;
+      var vanStr = (Math.round(cost / 1000) / 10).toLocaleString('vi-VN') + ' vạn', ok = false, how = '';
+      DTW.inSwap = true;
+      try {
+        if (cfg.dtDoiLdt !== false && ldt > 0 && typeof swapL === 'function') { ok = !!swapL(); how = '1 Lệnh Bài (còn ' + (ldt - 1) + ')'; }
+        else if (typeof swapG === 'function' && cost > SWAP_GOLD && (s.gold || 0) >= SWAP_GOLD) { ok = !!swapG(); how = '10 vạn lượng'; }
+      } finally { DTW.inSwap = false; }
+      if (ok) { DTW.hist.push(now); log('[Dã Tẩu] Bỏ nhiệm vụ nộp ' + vanStr + ' → đổi bằng ' + how + ', giữ chuỗi'); dtGoldCheck(true); return; }   // nhiệm vụ mới lại là nộp tiền đắt → đổi tiếp ngay (tối đa 15 lần/phút)
+      if (now - DTW.warnT > 30 * 60e3) { DTW.warnT = now; log('[Dã Tẩu] Nhiệm vụ nộp ' + vanStr + ' nhưng không đổi được (hết Lệnh Bài' + (cfg.dtDoiLdt === false ? ' / tắt dùng Lệnh Bài' : '') + ' và không đủ 10 vạn) – auto không hủy để giữ chuỗi'); }
+    } catch (e) { DTW.inSwap = false; }
+  }
+  // Gắn ngay sau hàm giao nhiệm vụ mới của game (dtNew): nhiệm vụ nộp tiền đắt bị đổi trước khi game kịp tự nộp
+  function dtHook() {
+    try {
+      var f = g('dtNew'); if (typeof f !== 'function' || f.__vlhb) return;
+      var orig = f, h = function () { var r = orig.apply(this, arguments); if (!DTW.inSwap) dtGoldCheck(true); return r; };
+      h.__vlhb = true; h.__orig = orig;
+      window.dtNew = h;
+    } catch (e) {}
+  }
+  window.__vlhbDtTimer && clearInterval(window.__vlhbDtTimer);
+  window.__vlhbDtTimer = setInterval(function () { dtHook(); dtGoldCheck(false); }, 400);
 
   // ---------- vòng chính ----------
   async function tick() {

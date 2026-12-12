@@ -128,7 +128,7 @@
   }
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
-  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, ldtSo: 0, knbGiu: 0,
+  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, ldtSo: 0, knbGiu: 0,
     pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90 };
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -330,6 +330,12 @@
     c.appendChild(grid([mkCheck('👑 Boss Hoàng Kim (ưu tiên 1)', 'bossHk', 'Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại Lửa Trại'),
       mkCheck('🔥 Lửa Trại (ưu tiên 2)', 'luaTrai', '00, 03, 06 … 21 giờ, 30 phút: đứng ở Quảng Trường Ba Lăng Huyện nhận kinh nghiệm, hết giờ thì về việc khác'),
       mkCheck('🌍 Boss Thế Giới (ưu tiên 3)', 'bossTg', 'Mỗi 30 phút, top 10 sát thương có quà')]));
+    p.appendChild(c);
+
+    c = card('📜 Dã Tẩu – bỏ nhiệm vụ "Nộp … lượng" tốn nhiều tiền vạn');
+    c.appendChild(grid([mkCheck('Tự đổi nhiệm vụ nộp tiền đắt', 'dtBoGold', 'Đổi ngay khi game vừa giao (trước khi game tự nộp); luôn giữ chuỗi, không bao giờ Hủy'),
+      mkNum('Đổi khi phải nộp hơn (vạn lượng)', 'dtGoldMax', 'nộp ≤ mức này thì vẫn làm', 100000),
+      mkCheck('Ưu tiên đổi bằng 1 Lệnh Bài Dã Tẩu', 'dtDoiLdt', 'Hết Lệnh Bài (hoặc bỏ tích) thì đổi bằng 10 vạn lượng')]));
     p.appendChild(c);
 
     c = card('Hằng ngày');
