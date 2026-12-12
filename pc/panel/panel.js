@@ -128,7 +128,7 @@
   }
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
-  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, ldtSo: 5, knbGiu: 0,
+  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, ldtSo: 0, knbGiu: 0,
     pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90 };
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -331,7 +331,7 @@
     p.appendChild(c);
 
     c = card('Tốn KNB / điểm');
-    c.appendChild(grid([mkNum('Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái)', 'ldtSo', 'tối đa 5', 5), mkNum('Luôn giữ lại ít nhất (KNB)', 'knbGiu'),
+    c.appendChild(grid([mkNum('Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái)', 'ldtSo', '0 = tắt, tối đa 5', 5), mkNum('Luôn giữ lại ít nhất (KNB)', 'knbGiu'),
       mkCheck('Mở rương Phúc Duyên (Mở hết – mặc định tắt)', 'ruongPd'), mkNum('… khi Điểm Phúc Duyên từ', 'ruongPdMin')]));
     p.appendChild(c);
 

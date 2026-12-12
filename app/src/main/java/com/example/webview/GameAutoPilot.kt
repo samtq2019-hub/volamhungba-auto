@@ -142,7 +142,7 @@ data class AutoConfig(
     val linhKhi: Boolean = true,
     val ruongPd: Boolean = false,
     val ruongPdMin: Int = 300,
-    val ldtSo: Int = 5,
+    val ldtSo: Int = 0,
     val tongSu: Boolean = true,
     val bossHk: Boolean = true,
     val luaTrai: Boolean = true,

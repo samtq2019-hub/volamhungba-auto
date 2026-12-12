@@ -21,7 +21,7 @@
     on: false, main: 'quest',               // chế độ chính khi rảnh: quest (Dã Tẩu, Sát Thủ, thuyền) | farm | tower
     diemDanh: true, mocCap: true, linhKhi: true,
     ruongPd: false, ruongPdMin: 300,         // mở rương Phúc Duyên khi điểm >= mức này
-    ldtSo: 5, knbGiu: 0,                   // mua Lệnh Bài Dã Tẩu (100 KNB/cái, tối đa 5/ngày); giữ lại ít nhất knbGiu KNB
+    ldtSo: 0, knbGiu: 0,                   // mua Lệnh Bài Dã Tẩu (100 KNB/cái, tối đa 5/ngày, mặc định 0 = tắt); giữ lại ít nhất knbGiu KNB
     pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true,
     autoCs: false,                          // tự Chuyển Sinh khi đủ cấp
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
@@ -190,10 +190,16 @@
     var t = $('#tabs [data-t="char"]'); if (t) { t.click(); await sl(800); }
     var b = $('#bReb'); if (!b || !vis(b) || b.disabled) return false;
     b.click(); await sl(1200);
-    var c = Array.prototype.find.call(document.querySelectorAll('#modal button, .modal button, [role=dialog] button'), function (x) { return vis(x) && /Chuyển Sinh|Xác nhận|Đồng ý/i.test(txt(x)) && x !== b; });
-    var mt = txt($('#mBody')).slice(0, 200);
-    if (c) { c.click(); await sl(2500); log('[Chuyển Sinh] CS ' + reb + ' → ' + ((S().rw.stat.reborn) | 0) + ' (cấp ' + s.lvl + ') · ' + toastTxt()); alertU('Chuyển Sinh', 'CS ' + ((S().rw.stat.reborn) | 0)); }
-    else log('[Chuyển Sinh] Không thấy nút xác nhận: ' + mt);
+    // Bảng "Chuyển sinh x/500 lần" → nút "Chuyển sinh lần N" → hộp xác nhận của trình duyệt (confirm) "… Tiếp tục?" → OK
+    var c = bodyBtns(/^Chuyển sinh lần/i)[0];
+    if (!c) { log('[Chuyển Sinh] Không thấy nút "Chuyển sinh lần …" (chưa đủ cấp?) · ' + txt($('#mBody')).slice(-160)); await closeModal(); return true; }
+    var okConfirm = false, cf = window.confirm;
+    window.confirm = function (msg) { if (/Chuyển sinh/i.test(String(msg))) { okConfirm = true; return true; } return cf.apply(window, arguments); };
+    try { c.click(); } finally { setTimeout(function () { window.confirm = cf; }, 300); }
+    await sl(3000);
+    var reb2 = (S().rw && S().rw.stat && S().rw.stat.reborn) | 0;
+    if (reb2 > reb) { log('[Chuyển Sinh] CS ' + reb + ' → ' + reb2 + ' (cấp ' + s.lvl + ' → ' + S().lvl + ')'); alertU('Chuyển Sinh', 'Đã lên CS ' + reb2); A.mcLvl = -1; }
+    else log('[Chuyển Sinh] Đã bấm "' + txt(c) + '"' + (okConfirm ? ' + OK' : ' (không thấy hộp xác nhận)') + ' nhưng CS chưa tăng – thử lại sau 5 phút');
     await closeModal();
     return true;
   }

@@ -291,7 +291,7 @@ fun AutoConfigDialog(
                         AutoCheckRow("Boss tuần (3 lượt/tuần + nhận rương tuần)", draft.bossTuan, "hb_bossTuan") { draft = draft.copy(bossTuan = it) }
                     }
                     HbSection("Tốn KNB / điểm") {
-                        AutoNumberRow("Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái)", ldtSoText, "cái", 5, "hb_ldtSo") { ldtSoText = it }
+                        AutoNumberRow("Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái, 0 = tắt)", ldtSoText, "cái", 5, "hb_ldtSo") { ldtSoText = it }
                         AutoNumberRow("Luôn giữ lại ít nhất", knbGiuText, "KNB", AutoConfig.KNB_GIU_MAX, "hb_knbGiu") { knbGiuText = it }
                         AutoCheckRow("Mở rương Phúc Duyên (Mở hết – mặc định tắt)", draft.ruongPd, "hb_ruongPd") { draft = draft.copy(ruongPd = it) }
                         AutoNumberRow("… khi Điểm Phúc Duyên từ", ruongPdMinText, "điểm", 1_000_000, "hb_ruongPdMin") { ruongPdMinText = it }
