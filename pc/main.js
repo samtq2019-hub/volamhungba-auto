@@ -56,13 +56,13 @@ let psbId = -1;
   // Tat bo tinh 'bi che' cua Chromium (cach chuan cua Electron). Co tu chua trang xoa (whiteCheck). config.hide.noOcclusion=false de tat.
   const feats = [];
   if (noOcc) feats.push('CalculateNativeWinOcclusion');
-  if (lowRam) feats.push('IsolateOrigins', 'site-per-process');
-  if (feats.length) app.commandLine.appendSwitch('disable-features', feats.join(','));
-  if (!lowRam) return;
-  app.commandLine.appendSwitch('enable-low-end-device-mode');            // cache nho hon, it luong hon
-  // (disable-features IsolateOrigins,site-per-process da gop o tren: gop tien trinh khung nhung -> it RAM)
-  app.commandLine.appendSwitch('js-flags', '--expose-gc');               // cho phep don rac JS dinh ky
+  // Hung Ba 0.9.6: LUON gop tien trinh khung nhung + cho don rac JS (khong anh huong do muot). Ban 0.9 tat ca hai theo lowRam -> RAM tang.
+  feats.push('IsolateOrigins', 'site-per-process');
+  app.commandLine.appendSwitch('disable-features', feats.join(','));
+  app.commandLine.appendSwitch('js-flags', '--expose-gc');               // cho phep don rac JS dinh ky (gcAll 3 phut/lan)
   app.commandLine.appendSwitch('disk-cache-size', String(50 * 1024 * 1024));
+  if (!lowRam) return;
+  app.commandLine.appendSwitch('enable-low-end-device-mode');            // che do may yeu: it RAM hon nhung game ve cham / giat -> mac dinh TAT
 })();
 
 // ---------- cau hinh ----------
@@ -71,7 +71,7 @@ function defConfig() {
   const accs = [newAcc(0), newAcc(1)];
   return {
     accounts: accs,
-    hide: { lowRam: false, perfHB1: true, ramLimitMB: 0, lowMode: 'fps', hiddenFps: 30, thumbSec: 5, fpsActive: 0, fpsBg: 0, muteBg: true, lowPriority: false, perfV3: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
+    hide: { lowRam: false, perfHB1: true, perfHB2: true, ramLimitMB: 1200, lowMode: 'fps', hiddenFps: 30, thumbSec: 5, fpsActive: 0, fpsBg: 0, muteBg: true, lowPriority: false, perfV3: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
     , discord: { on: false, url: '' }
   };
 }
@@ -88,6 +88,8 @@ function loadConfig() {
     if (j.hide && !j.hide.perfV3) { d.hide.hiddenFps = 30; d.hide.fpsBg = 0; d.hide.lowMode = 'fps'; d.hide.lowPriority = false; d.hide.perfV3 = true; }
     // Hung Ba 0.9: game cap nhat nhan vat theo tung khung hinh -> gioi han 30 FPS lam game cham + giat (web khong bi). Bo gioi han + tat che do may yeu.
     if (j.hide && !j.hide.perfHB1) { d.hide.fpsActive = 0; d.hide.fpsBg = 0; d.hide.lowRam = false; d.hide.perfHB1 = true; }
+    // Hung Ba 0.9.6: game ro bo nho theo gio -> mac dinh tu tai lai acc khi vuot 1200 MB (da chay >= 2 gio, ngoai gio Lua Trai, khong phai acc dang xem)
+    if (j.hide && !j.hide.perfHB2) { if (!(Number(j.hide.ramLimitMB) > 0)) d.hide.ramLimitMB = 1200; d.hide.perfHB2 = true; }
     if (j.towerLog && typeof j.towerLog === 'object') d.towerLog = j.towerLog;
   } catch (e) {}
   ensurePids(d.accounts);

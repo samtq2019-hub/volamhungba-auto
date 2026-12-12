@@ -627,8 +627,8 @@
     card2.appendChild(numSel('Giới hạn FPS các acc KHÔNG đang xem (chạy nền)', 'fpsBg', [[0, 'Mặc định (bằng acc đang xem – chạy thông suốt)'], [20, '20 FPS'], [12, '12 FPS (nhẹ hơn, game nền hơi chậm)'], [6, '6 FPS (nhẹ, game nền chạy chậm)']]));
     card2.appendChild(numSel('Ảnh thu nhỏ "sống" trong Tổng quan (thấy game có chạy không) – chỉ chụp khi đang mở tab Tổng quan', 'thumbSec', [[5, 'Mỗi 5 giây (khuyên dùng)'], [2, 'Mỗi 2 giây (mượt hơn)'], [10, 'Mỗi 10 giây (rất nhẹ)'], [0, 'Tắt']]));
     card2.appendChild(ck2('Xoá hiển thị bản đồ (như bản mobi): không vẽ nền bản đồ → giảm tải CPU/GPU, nhân vật & quái vẫn hiện', 'hideMap', false));
-    card2.appendChild(ck2('Tiết kiệm RAM (cache nhỏ, gộp tiến trình, dọn rác 3 phút/lần – game có thể giật hơn) – cần khởi động lại app để áp dụng', 'lowRam', false));
-    card2.appendChild(numSel('Tự tải lại acc không đang xem khi RAM vượt mức (acc tự đăng nhập lại; tối đa 3 giờ/lần)', 'ramLimitMB', [[0, 'Tắt'], [1500, '1500 MB'], [1200, '1200 MB'], [900, '900 MB'], [850, '850 MB (khuyên dùng)']]));
+    card2.appendChild(ck2('Chế độ máy yếu: bớt RAM thêm nữa nhưng game có thể vẽ chậm, giật (gộp tiến trình + dọn rác 3 phút/lần đã luôn bật) – cần khởi động lại app', 'lowRam', false));
+    card2.appendChild(numSel('Tự tải lại acc không đang xem khi RAM vượt mức (acc tự đăng nhập lại; tối đa 3 giờ/lần)', 'ramLimitMB', [[0, 'Tắt'], [1500, '1500 MB'], [1200, '1200 MB (khuyên dùng)'], [900, '900 MB'], [850, '850 MB (máy ít RAM)']]));
     card2.appendChild(ck2('Tắt tiếng các acc không đang xem', 'muteBg', true));
     card2.appendChild(ck2('Ưu tiên CPU thấp cho game (máy vẫn mượt khi mở nhiều acc)', 'lowPriority', true));
     card2.appendChild(el('div', 'hint', 'Auto vẫn chạy bình thường ở mọi mức. Các acc không nằm ở tab Game chỉ chạy logic, không vẽ hình. Khi bấm Ẩn game, ứng dụng còn giảm tiếp (xem tab "Ẩn &amp; nhẹ máy").'));
