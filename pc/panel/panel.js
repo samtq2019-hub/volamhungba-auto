@@ -232,12 +232,19 @@
     var bRel = el('button', 'btn', '⟳ Tải lại'); bRel.onclick = function () { API.reloadGame(S.sel); };
     var bClose = el('button', 'btn bad', 'Đóng game'); bClose.onclick = function () { API.closeGame(S.sel); };
     r.appendChild(bOpen); r.appendChild(bRel); r.appendChild(bClose);
-    if (S.sel === S.config.accounts.length - 1 && S.config.accounts.length > 1) {
+    if (S.config.accounts.length > 1) {
       var bDel = el('button', 'btn bad', '🗑 Xóa tài khoản này');
       bDel.onclick = function () {
-        if (S.running[S.sel]) { toast('Hãy đóng game của acc này trước'); return; }
-        S.config.accounts.pop(); S.sel = Math.max(0, S.config.accounts.length - 1);
-        API.saveConfig(S.config).then(function () { renderAll(); });
+        var k = S.sel, nm = (S.config.accounts[k] || {}).name || ('Acc ' + (k + 1));
+        if (!confirm('Xóa tài khoản "' + nm + '" khỏi app?\n(Game của acc này sẽ đóng, tài khoản + mật khẩu + cài đặt của acc này bị xóa. Các acc phía sau đang mở sẽ tự mở lại.)')) return;
+        API.delAcc(k).then(function (ok) {
+          if (!ok) { toast('Không xóa được'); return; }
+          return API.getState().then(function (st) {
+            S.config = st.config; S.running = st.running || {};
+            S.sel = Math.min(k, S.config.accounts.length - 1);
+            renderAll(); toast('Đã xóa ' + nm);
+          });
+        });
       };
       r.appendChild(bDel);
     }

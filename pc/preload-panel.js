@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('api', {
   saveConfig: (c) => ipcRenderer.invoke('p:save', c),
   openGame: (i) => ipcRenderer.invoke('p:open', i),
   closeGame: (i) => ipcRenderer.invoke('p:close', i),
+  delAcc: (i) => ipcRenderer.invoke('p:delAcc', i),
   setLayout: (d) => ipcRenderer.invoke('p:layout', d),
   setGrid: (d) => ipcRenderer.invoke('p:grid', d),
   toggleHide: () => ipcRenderer.invoke('p:hide'),

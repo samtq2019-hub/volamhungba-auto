@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, powerMonitor, Notification, shell, net, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, powerMonitor, Notification, shell, net, Tray, Menu, nativeImage, session } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -87,8 +87,19 @@ function loadConfig() {
     if (j.hide && !j.hide.perfV3) { d.hide.hiddenFps = 30; d.hide.fpsBg = 0; d.hide.lowMode = 'fps'; d.hide.lowPriority = false; d.hide.perfV3 = true; }
     if (j.towerLog && typeof j.towerLog === 'object') d.towerLog = j.towerLog;
   } catch (e) {}
+  ensurePids(d.accounts);
   return d;
 }
+// Moi acc co 1 "ngan luu" rieng (cookie / dang nhap) theo pid co dinh -> xoa acc o giua danh sach khong lam acc sau dung nham phien cua acc da xoa
+function ensurePids(list) {
+  const used = new Set(list.filter((a) => Number.isInteger(a.pid)).map((a) => a.pid));
+  list.forEach((a, i) => {
+    if (Number.isInteger(a.pid)) return;
+    let p = i; while (used.has(p)) p++;
+    a.pid = p; used.add(p);
+  });
+}
+const pidOf = (i) => (config.accounts[i] && Number.isInteger(config.accounts[i].pid) ? config.accounts[i].pid : i);
 function saveConfig() {
   try { fs.mkdirSync(path.dirname(cfgPath()), { recursive: true }); fs.writeFileSync(cfgPath(), JSON.stringify(config, null, 2)); } catch (e) {}
 }
@@ -390,7 +401,7 @@ function openGame(i) {
   const acc = config.accounts[i];
   const view = new WebContentsView({
     webPreferences: {
-      partition: 'persist:acc' + i, preload: path.join(__dirname, 'preload-game.js'),
+      partition: 'persist:acc' + pidOf(i), preload: path.join(__dirname, 'preload-game.js'),
       contextIsolation: false, nodeIntegration: false, sandbox: false, backgroundThrottling: false
     }
   });
@@ -709,6 +720,7 @@ ipcMain.handle('p:save', (e, c) => {
     // Chi day cau hinh lai cho acc nao THAT SU doi cau hinh auto (giong ban mobi). Truoc day moi lan luu deu day lai cho TAT CA acc -> setCfg(imm) xoa cooldown + ngat vong dang chay -> cac acc khac dang lam (thap/DT) bi nhay sang viec khac.
     const oldCfgJson = config.accounts.map((a) => JSON.stringify((a && a.cfg) || {}));
     config.accounts = incoming.map((a, i) => Object.assign(config.accounts[i] || newAcc(i), a));
+    ensurePids(config.accounts);
     for (let i = nAcc(); i < oldN; i++) closeGame(i);   // acc bi xoa -> dong cua so
     if (c.hide) config.hide = Object.assign(config.hide, c.hide);
     if (c.discord) config.discord = { on: !!c.discord.on, url: String(c.discord.url || '').trim() };
@@ -721,6 +733,20 @@ ipcMain.handle('p:save', (e, c) => {
     applyLayout();
     pushState();
   }
+  return true;
+});
+// Xoa 1 acc bat ky: dong game cua acc do + cac acc phia sau (chi so bi doi), xoa du lieu dang nhap cua acc do, roi mo lai cac acc phia sau dang chay
+ipcMain.handle('p:delAcc', (e, i) => {
+  i = i | 0;
+  if (i < 0 || i >= nAcc() || nAcc() <= 1) return false;
+  const reopen = [];
+  for (let k = nAcc() - 1; k >= i; k--) { if (k > i && alive(k)) reopen.push(k - 1); closeGame(k); }
+  const dead = config.accounts.splice(i, 1)[0];
+  try { session.fromPartition('persist:acc' + (Number.isInteger(dead.pid) ? dead.pid : i)).clearStorageData(); } catch (eS) {}
+  saveConfig();
+  addLog(i, 'Da xoa tai khoan ' + (dead.name || ''));
+  pushState();
+  setTimeout(() => { reopen.forEach((k) => { try { openGame(k); } catch (eO) {} }); }, 800);
   return true;
 });
 ipcMain.handle('p:open', (e, i) => { openGame(i | 0); return true; });
