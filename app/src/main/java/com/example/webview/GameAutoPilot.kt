@@ -142,6 +142,9 @@ data class AutoConfig(
     val linhKhi: Boolean = true,
     val ruongPd: Boolean = false,
     val moHongBao: Boolean = false,
+    val uyThac: Boolean = false,
+    val uyThacTu: Int = 23,
+    val uyThacDen: Int = 7,
     val ruongPdMin: Int = 300,
     val ldtSo: Int = 0,
     val tongSu: Boolean = true,
@@ -218,6 +221,9 @@ data class AutoConfig(
         o.put("linhKhi", linhKhi)
         o.put("ruongPd", ruongPd)
         o.put("moHongBao", moHongBao)
+        o.put("uyThac", uyThac)
+        o.put("uyThacTu", uyThacTu.coerceIn(0, 23))
+        o.put("uyThacDen", uyThacDen.coerceIn(0, 23))
         o.put("ruongPdMin", ruongPdMin.coerceAtLeast(0))
         o.put("ldtSo", ldtSo.coerceIn(0, 5))
         o.put("tongSu", tongSu)
@@ -608,6 +614,9 @@ data class AutoConfig(
                 linhKhi = o.optBoolean("linhKhi", DEF.linhKhi),
                 ruongPd = o.optBoolean("ruongPd", DEF.ruongPd),
                 moHongBao = o.optBoolean("moHongBao", DEF.moHongBao),
+                uyThac = o.optBoolean("uyThac", DEF.uyThac),
+                uyThacTu = o.optInt("uyThacTu", DEF.uyThacTu).coerceIn(0, 23),
+                uyThacDen = o.optInt("uyThacDen", DEF.uyThacDen).coerceIn(0, 23),
                 ruongPdMin = o.optInt("ruongPdMin", DEF.ruongPdMin).coerceAtLeast(0),
                 ldtSo = o.optInt("ldtSo", DEF.ldtSo).coerceIn(0, 5),
                 tongSu = o.optBoolean("tongSu", DEF.tongSu),

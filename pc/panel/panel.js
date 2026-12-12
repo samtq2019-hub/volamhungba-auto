@@ -128,7 +128,7 @@
   }
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
-  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', ldtSo: 0, knbGiu: 0,
+  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, ldtSo: 0, knbGiu: 0,
     pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90 };
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -278,7 +278,7 @@
     var bCopyAll = el('button', 'btn', '📋 Dùng cài đặt acc này cho tất cả acc + bật auto');
     bCopyAll.title = 'Chép toàn bộ cài đặt auto của acc đang chọn sang mọi acc (giữ nguyên tổ đội, Phúc Duyên, Hồng Bao của từng acc) rồi bật auto';
     bCopyAll.onclick = function () {
-      var src = JSON.parse(JSON.stringify(curCfg())); var keep = ['mailTo', 'partyRole', 'partyLeader', 'partyInvite', 'ruongPd', 'moHongBao'];
+      var src = JSON.parse(JSON.stringify(curCfg())); var keep = ['mailTo', 'partyRole', 'partyLeader', 'partyInvite', 'ruongPd', 'moHongBao', 'uyThac', 'uyThacTu', 'uyThacDen'];
       S.config.accounts.forEach(function (x, k) { if (k === S.sel) { x.cfg.on = true; return; } var old = x.cfg || {}; var n = JSON.parse(JSON.stringify(src)); keep.forEach(function (q) { if (old[q] !== undefined) n[q] = old[q]; else delete n[q]; }); n.on = true; x.cfg = n; });
       API.saveConfig(S.config).then(function () { renderAll(); toast('Đã áp dụng cài đặt + bật auto cho ' + S.config.accounts.length + ' acc'); });
     };
@@ -341,6 +341,12 @@
     c.appendChild(grid([mkNum('Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái)', 'ldtSo', '0 = tắt, tối đa 5', 5), mkNum('Luôn giữ lại ít nhất (KNB)', 'knbGiu'),
       mkCheck('Tự nhận Phúc Duyên (mở hết rương Phúc Duyên)', 'ruongPd', 'Mặc định tắt – nên bật cho acc chính, tắt cho acc phụ'), mkNum('… khi Điểm Phúc Duyên từ', 'ruongPdMin'),
       mkCheck('Tự mở Hồng Bao (Tiểu Hồng Bao → vàng, Đại Hồng Bao → KNB)', 'moHongBao', 'Mặc định tắt – nên bật cho acc chính, tắt cho acc phụ')]));
+    p.appendChild(c);
+
+    c = card('🌙 Ủy Thác (game cho tối đa 12 giờ/ngày: 80% kinh nghiệm + bạc + 1 mảnh HKMP mỗi 3 giờ)');
+    c.appendChild(grid([mkCheck('Tự Ủy Thác theo giờ', 'uyThac', 'Tới giờ bắt đầu thì Ủy Thác (đợi xong tầng phó bản / tháp); tới giờ kết thúc thì tự vào lại game nhận thưởng rồi chạy auto tiếp'),
+      mkNum('Bắt đầu lúc (giờ, 0–23)', 'uyThacTu', '', 23), mkNum('Kết thúc lúc (giờ, 0–23)', 'uyThacDen', 'nên cách giờ bắt đầu ≤ 12 tiếng', 23)]));
+    c.appendChild(el('div', 'hint', 'Ủy Thác bằng tay trong game cũng được: app không còn bị đóng cả cửa sổ và không tự tải lại acc đang Ủy Thác.'));
     p.appendChild(c);
 
     c = card('👥 Tổ đội (tối đa 4 người, mỗi người thêm +10% kinh nghiệm, tối đa +30%)');
@@ -501,6 +507,7 @@
     if (x.dead) return badge('bad', '💀 Đã chết');
     if (x.luaTrai) return badge('ok', '🔥 Lửa Trại');
     if (x.kicked) return badge('bad', '⛔ Acc đăng nhập nơi khác – auto dừng');
+    if (x.uyThac) return badge('ok', '🌙 Đang Ủy Thác');
     if (x.bossHk) return badge('ok', '👑 Đánh Boss Hoàng Kim');
     if (x.bossTg) return badge('ok', '🌍 Đánh Boss Thế Giới');
     if (x.act === 'bossTuan') return badge('ok', '🐉 Boss tuần');

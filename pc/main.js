@@ -652,6 +652,11 @@ function notify(title, body) {
 ipcMain.on('g:log', (e, i, m) => addLog(i, m));
 // ---------- Dò dữ liệu: lưu ảnh chụp dữ liệu game ra file (thư mục userData/do-du-lieu) ----------
 const probeDir = () => path.join(app.getPath('userData'), 'do-du-lieu');
+ipcMain.on('g:closeBlocked', (e) => {
+  for (let i = 0; i < nAcc(); i++) {
+    if (alive(i) && games[i].view.webContents === e.sender) { addLog(i, '[Ủy Thác] Game xin đóng cửa sổ – app đã chặn (các acc khác vẫn chạy). Acc này đang Ủy Thác, app không tự tải lại.'); break; }
+  }
+});
 ipcMain.on('g:probe', (e, i, j) => {
   try {
     fs.mkdirSync(probeDir(), { recursive: true });
@@ -846,7 +851,8 @@ function ramGuard() {
     const vn = new Date(Date.now() + 7 * 3600e3), mi = vn.getUTCHours() * 60 + vn.getUTCMinutes();
     const bossWin = (Math.floor(mi / 60) % 3 === 0 && mi % 60 < 35) || (Math.floor(mi / 60) % 3 === 2 && mi % 60 >= 55);   // khung Lửa Trại (00,03,…,21h, 30 phút)
     const kicked = !!(tele[i] && tele[i].d && tele[i].d.x && tele[i].d.x.kicked);   // acc dang dang nhap noi khac: khong tai lai (se tu dang nhap -> da nguoi kia ra)
-    if (kicked) continue;
+    const uyThac = !!(tele[i] && tele[i].d && tele[i].d.x && tele[i].d.x.uyThac);   // dang Uy Thac: tai lai trang = huy Uy Thac
+    if (kicked || uyThac) continue;
     const ranLong = Date.now() - ((games[i] && games[i].loadAt) || 0) >= 2 * 3600e3;
     if (mb > lim && ranLong && !bossWin && Date.now() - (ramReloadAt[i] || 0) > 3 * 3600e3 && i !== activeGame) {
       ramReloadAt[i] = Date.now();

@@ -25,7 +25,8 @@
     ldtSo: 0, knbGiu: 0,                   // mua Lệnh Bài Dã Tẩu (100 KNB/cái, tối đa 5/ngày, mặc định 0 = tắt); giữ lại ít nhất knbGiu KNB
     pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true,
     autoCs: false,                          // tự Chuyển Sinh khi đủ cấp
-    partyRole: 'OFF', partyLeader: '', partyInvite: '',   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
+    partyRole: 'OFF', partyLeader: '', partyInvite: '',
+    uyThac: false, uyThacTu: 23, uyThacDen: 7,   // tự Ủy Thác từ giờ uyThacTu tới giờ uyThacDen (giờ VN, tối đa 12 giờ/ngày theo luật game); hết giờ tự vào lại game nhận thưởng   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
   };
   var cfg = {};
@@ -304,6 +305,40 @@
     return PT.mems.length + '/' + (g('PARTY_MAX') || 4) + ' · ' + PT.mems.map(function (m) { return m && (m.name || m.n); }).filter(Boolean).join(', ');
   }
 
+  // ---------- Ủy Thác ----------
+  // Game: "Kích Hoạt Ủy Thác" (uyThacConfirmModal → nút #bConfirmUyThac → executeUyThac) lưu mốc thời gian, hiện màn #uyThacStandbyOverlay
+  // rồi gọi window.close() (app đã chặn). Mở lại game (tải lại trang) thì thưởng tự cộng. Tối đa 12 giờ/lần, quỹ 12 giờ/ngày.
+  function utStandby() { return vis($('#uyThacStandbyOverlay')); }
+  function utHour() { return vn().getUTCHours(); }
+  function utInWin() {
+    var tu = (cfg.uyThacTu | 0) % 24, den = (cfg.uyThacDen | 0) % 24, h = utHour();
+    if (tu === den) return false;
+    return tu < den ? (h >= tu && h < den) : (h >= tu || h < den);
+  }
+  function utKey() {   // khung ủy thác tính theo ngày bắt đầu
+    var d = vn(); if (utHour() < ((cfg.uyThacTu | 0) % 24) && (cfg.uyThacTu | 0) % 24 > (cfg.uyThacDen | 0) % 24) d = new Date(d.getTime() - 86400e3);
+    return 'ut' + d.getUTCFullYear() + '-' + (d.getUTCMonth() + 1) + '-' + d.getUTCDate();
+  }
+  async function utStart() {
+    var fn = g('uyThacConfirmModal'); if (typeof fn !== 'function') { log('[Ủy Thác] Game không có chức năng Ủy Thác'); setDone(utKey()); return; }
+    await closeModal();
+    try { fn(); } catch (e) { log('[Ủy Thác] Lỗi mở bảng: ' + (e && e.message || e)); setDone(utKey()); return; }
+    await sl(900);
+    var info = txt($('#mBody')).match(/Quỹ còn hôm nay\s*([^/]+)\/\s*12 giờ/);
+    var b = $('#bConfirmUyThac');
+    if (!b || !vis(b)) { log('[Ủy Thác] Không thấy nút xác nhận Ủy Thác'); await closeModal(); setDone(utKey()); return; }
+    setDone(utKey());
+    log('[Ủy Thác] Bắt đầu Ủy Thác tới ' + (cfg.uyThacDen | 0) + 'h' + (info ? ' (quỹ còn hôm nay ' + info[1].trim() + ')' : ''));
+    alertU('Ủy Thác', 'Đã Ủy Thác tới ' + (cfg.uyThacDen | 0) + ' giờ');
+    b.click();
+    await sl(4000);
+  }
+  function utTele() {
+    var s = S(); if (!s) return;
+    try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify({ x: { uyThac: true, ten: s.name, lvl: s.lvl, phai: s.fac, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0 }, actionStatus: 'Đang Ủy Thác' + (cfg.uyThac ? ' (tới ' + (cfg.uyThacDen | 0) + 'h)' : '') })); } catch (e) {}
+    try { window.postMessage({ vlm: 'st', st: { o: 'uythac', ten: s.name } }, '*'); } catch (e) {}
+  }
+
   // ---------- vòng chính ----------
   async function tick() {
     try { postSt(); } catch (e) {}
@@ -315,6 +350,14 @@
         return;
       }
       A.kicked = 0;
+      if (utStandby()) {
+        utTele();
+        if (cfg.on && cfg.uyThac && !utInWin() && Date.now() - (A.utReloadT || 0) > 10 * 60e3) {
+          A.utReloadT = Date.now(); log('[Ủy Thác] Hết giờ Ủy Thác → vào lại game nhận thưởng');
+          setTimeout(function () { try { location.reload(); } catch (e) {} }, 1500);
+        } else st('Đang Ủy Thác' + (cfg.uyThac ? ' – ' + (cfg.uyThacDen | 0) + 'h tự vào lại game' : ' (bạn tự Ủy Thác – auto không tự vào lại)'));
+        return;
+      }
       if (!inGame()) { st('Chờ vào game'); return; }
       tele();
       if (!cfg.on) { st('Auto đang tắt'); return; }
@@ -330,6 +373,9 @@
       var ltWant = cfg.luaTrai && luaTraiOn() && !done(luaTraiKey());
       var ltOn = cfg.luaTrai && luaTraiOn();
       function hkNew() { return gbA && A.hkKey !== 'hk' + (gbA.spawnTime || gbA.expireT || gbA.name); }
+
+      // Ủy Thác theo giờ (đợi xong tầng phó bản / tháp)
+      if (cfg.uyThac && utInWin() && !done(utKey()) && !inDg && !userBusy()) { await utStart(); return; }
 
       // Chuyển Sinh ưu tiên: đủ cấp là làm ngay (kể cả đang Lửa Trại / đánh boss), chỉ đợi khi đang ở trong phó bản / tầng tháp hoặc bạn đang thao tác
       if (cfg.autoCs && !inDg && !userBusy() && csReady()) { if (await taskCs()) return; }

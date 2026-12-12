@@ -99,6 +99,8 @@ fun AutoConfigDialog(
     var ldtSoText by remember(tabIndex) { mutableStateOf(currentConfig.ldtSo.toString()) }
     var ruongPdMinText by remember(tabIndex) { mutableStateOf(currentConfig.ruongPdMin.toString()) }
     var pauseSecText by remember(tabIndex) { mutableStateOf(currentConfig.pauseSec.toString()) }
+    var uyThacTuText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacTu.toString()) }
+    var uyThacDenText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacDen.toString()) }
     var statusNotice by remember(tabIndex) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(tabIndex, currentConfig.on) {
@@ -122,7 +124,9 @@ fun AutoConfigDialog(
         craftCapAgi = parseClamped(craftCapAgiText, 100_000),
         ldtSo = parseClamped(ldtSoText, 5),
         ruongPdMin = parseClamped(ruongPdMinText, 1_000_000),
-        pauseSec = parseClamped(pauseSecText, 600)
+        pauseSec = parseClamped(pauseSecText, 600),
+        uyThacTu = parseClamped(uyThacTuText, 23),
+        uyThacDen = parseClamped(uyThacDenText, 23)
     )
 
     Dialog(onDismissRequest = onDismiss) {
@@ -296,6 +300,11 @@ fun AutoConfigDialog(
                         AutoCheckRow("Tự nhận Phúc Duyên – mở hết rương Phúc Duyên (nên bật acc chính, tắt acc phụ)", draft.ruongPd, "hb_ruongPd") { draft = draft.copy(ruongPd = it) }
                         AutoNumberRow("… khi Điểm Phúc Duyên từ", ruongPdMinText, "điểm", 1_000_000, "hb_ruongPdMin") { ruongPdMinText = it }
                         AutoCheckRow("Tự mở Hồng Bao (Tiểu → vàng, Đại → KNB; nên bật acc chính, tắt acc phụ)", draft.moHongBao, "hb_moHongBao") { draft = draft.copy(moHongBao = it) }
+                    }
+                    HbSection("🌙 Ủy Thác (tối đa 12 giờ/ngày: 80% kinh nghiệm + bạc + mảnh HKMP)") {
+                        AutoCheckRow("Tự Ủy Thác theo giờ – hết giờ tự vào lại game nhận thưởng", draft.uyThac, "hb_uyThac") { draft = draft.copy(uyThac = it) }
+                        AutoNumberRow("Bắt đầu lúc", uyThacTuText, "giờ", 23, "hb_uyThacTu") { uyThacTuText = it }
+                        AutoNumberRow("Kết thúc lúc", uyThacDenText, "giờ", 23, "hb_uyThacDen") { uyThacDenText = it }
                     }
                     HbSection("👥 Tổ đội (tối đa 4 người, +10% kinh nghiệm mỗi người thêm)") {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
