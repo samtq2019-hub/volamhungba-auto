@@ -198,8 +198,26 @@
     return true;
   }
 
+  // ---------- báo trạng thái cho app Android (watchdog đọc postMessage vlm:'st') ----------
+  var PHAI = { shaolin: 'Thiếu Lâm', tianwang: 'Thiên Vương', tangmen: 'Đường Môn', wudu: 'Ngũ Độc', emei: 'Nga My', cuiyan: 'Thúy Yên', gaibang: 'Cái Bang', tianren: 'Thiên Nhẫn', wudang: 'Võ Đang', kunlun: 'Côn Lôn' };
+  function phaiTen(f) { return PHAI[f] || f || ''; }
+  var stT = 0;
+  function postSt() {
+    if (Date.now() - stT < 2000) return; stT = Date.now();
+    var st;
+    if (vis($('#vliKickOverlay'))) st = { o: 'kicked' };
+    else if (vis($('#agPass'))) st = { o: 'dangnhap' };
+    else if (vis($('#csGo'))) st = { o: 'menu' };
+    else if (inGame()) {
+      var s = S(), dt = s.dt || {}, dtF = dt.day === vnDay();
+      st = { o: 'game', ten: s.name, phaiTen: phaiTen(s.fac), cap: s.lvl | 0, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, dt: [dtF ? dt.today | 0 : 0, 40 + (dtF ? dt.extra | 0 : 0)] };
+    } else return;
+    try { window.postMessage({ vlm: 'st', st: st }, '*'); } catch (e) {}
+  }
+
   // ---------- vòng chính ----------
   async function tick() {
+    try { postSt(); } catch (e) {}
     if (A.busy) return; A.busy = true;
     try {
       if (vis($('#vliKickOverlay'))) {
@@ -306,7 +324,12 @@
       dtToday: dtF ? dt.today | 0 : 0, dtMax: 40 + (dtF ? dt.extra | 0 : 0), ldt: (s.mats && s.mats.misc && s.mats.misc.ldt) | 0,
       pbCon: pbLeft(), towerBest: s.rw && s.rw.stat && s.rw.stat.towerBest, luaTrai: A.act === 'luaTrai', bossHk: A.act === 'bossHk', bossTg: A.act === 'bossTg',
       lk: done('lk'), dd: done('dd'), ts: done('ts'), bt: done('bt'), csNeed: csNeed(((s.rw && s.rw.stat && s.rw.stat.reborn) | 0) + 1) };
-    var d = { x: x, actionStatus: A.status, online: !!(N && N.wsConnected), life: R && Math.round(R.life) };
+    var gb = s.gbState && s.gbState.active;
+    var d = { x: x, actionStatus: A.status, online: !!(N && N.wsConnected), life: R && Math.round(R.life),
+      // cho app Android (dải trạng thái)
+      bossHoangKim: gb && gb.hp > 0 ? gb.name + ' ' + Math.round(100 * gb.hp / gb.max) + '%' : 'Chưa xuất hiện',
+      daTauQuest: 'Dã Tẩu ' + x.dtToday + '/' + x.dtMax + ' · LĐT ' + x.ldt + ' · PB còn ' + x.pbCon,
+      knbSummary: (s.knb | 0).toLocaleString('vi-VN') + ' KNB' };
     try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify(d)); } catch (e) {}
   }
 

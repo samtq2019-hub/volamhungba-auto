@@ -1,0 +1,1094 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.example.webview.AutoConfig
+private fun normalize130MapName(raw: String?): String {
+    val norm = java.text.Normalizer.normalize((raw ?: "").lowercase().trim(), java.text.Normalizer.Form.NFD)
+        .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+        .replace('đ', 'd')
+    return if (norm.contains("vi son") || norm.contains("son dao")) "Vi sơn đảo" else "Mạc Bắc Thảo Nguyên"
+}
+
+
+
+@Composable
+fun AutoConfigDialog(
+    tabIndex: Int,
+    tabCount: Int,
+    configs: List<AutoConfig>,
+    characterName: String = "",
+    characterSects: List<String> = emptyList(),
+    onSelectTab: (Int) -> Unit,
+    onToggleAuto: (Int, Boolean, AutoConfig) -> Unit = { _, _, _ -> },
+    onSave: (Int, AutoConfig) -> Unit,
+    onSaveAll: (AutoConfig) -> Unit = {},
+    onResetCounters: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val currentConfig = configs.getOrElse(tabIndex) { AutoConfig() }
+    var draft by remember(tabIndex) { mutableStateOf(currentConfig) }
+    val currentSectRaw = characterSects.getOrElse(tabIndex) { "" }
+
+    var k2kText by remember(tabIndex) { mutableStateOf(currentConfig.k2k.toString()) }
+    var lbMuaText by remember(tabIndex) { mutableStateOf(currentConfig.lbMua.toString()) }
+    var stMinLvText by remember(tabIndex) { mutableStateOf(currentConfig.stMinLv.toString()) }
+    var stMaxLvText by remember(tabIndex) { mutableStateOf(currentConfig.stMaxLv.toString()) }
+    var knbMuaText by remember(tabIndex) { mutableStateOf(currentConfig.knbMua.toString()) }
+    var knbGiuText by remember(tabIndex) { mutableStateOf(currentConfig.knbGiu.toString()) }
+    var mailHourText by remember(tabIndex) { mutableStateOf(currentConfig.mailHour.toString()) }
+    var mailKeepText by remember(tabIndex) { mutableStateOf(currentConfig.mailKeepKnb.toString()) }
+    var craftMaxText by remember(tabIndex) { mutableStateOf(currentConfig.craftMax.toString()) }
+    var craftLinesText by remember(tabIndex) { mutableStateOf(currentConfig.craftLines.toString()) }
+    var craftCapStrText by remember(tabIndex) { mutableStateOf(currentConfig.craftCapStr.toString()) }
+    var craftCapAgiText by remember(tabIndex) { mutableStateOf(currentConfig.craftCapAgi.toString()) }
+    var ldtSoText by remember(tabIndex) { mutableStateOf(currentConfig.ldtSo.toString()) }
+    var ruongPdMinText by remember(tabIndex) { mutableStateOf(currentConfig.ruongPdMin.toString()) }
+    var pauseSecText by remember(tabIndex) { mutableStateOf(currentConfig.pauseSec.toString()) }
+    var statusNotice by remember(tabIndex) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(tabIndex, currentConfig.on) {
+        if (draft.on != currentConfig.on) {
+            draft = draft.copy(on = currentConfig.on)
+        }
+    }
+
+    fun buildDraftConfig(): AutoConfig = draft.copy(
+        k2k = parseClamped(k2kText, AutoConfig.K2K_MAX),
+        lbMua = parseClamped(lbMuaText, AutoConfig.LB_MUA_MAX),
+        stMinLv = parseClamped(stMinLvText, 300),
+        stMaxLv = parseClamped(stMaxLvText, 300),
+        knbMua = parseClamped(knbMuaText, AutoConfig.KNB_MUA_MAX),
+        knbGiu = parseClamped(knbGiuText, AutoConfig.KNB_GIU_MAX),
+        mailHour = parseClamped(mailHourText, 23),
+        mailKeepKnb = parseClamped(mailKeepText, AutoConfig.KNB_GIU_MAX),
+        craftMax = parseClamped(craftMaxText, 100).coerceAtLeast(1),
+        craftLines = parseClamped(craftLinesText, 6).coerceAtLeast(1),
+        craftCapStr = parseClamped(craftCapStrText, 100_000),
+        craftCapAgi = parseClamped(craftCapAgiText, 100_000),
+        ldtSo = parseClamped(ldtSoText, 5),
+        ruongPdMin = parseClamped(ruongPdMinText, 1_000_000),
+        pauseSec = parseClamped(pauseSecText, 600)
+    )
+
+    Dialog(onDismissRequest = onDismiss) {
+        ApplyTranslucentDialogWindow(0.28f)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("auto_config_dialog"),
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xDB0E1613),
+            border = BorderStroke(1.dp, Color(0xFFE6C67A)),
+            shadowElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .jxGlassReflection(1.1f)
+                    .padding(14.dp)
+            ) {
+                val charSuffix = if (characterName.isNotBlank() && !characterName.startsWith("Tab ")) {
+                    " · $characterName"
+                } else {
+                    ""
+                }
+                Text(
+                    text = "🤖 TỰ ĐỘNG — TAB ${tabIndex + 1}$charSuffix",
+                    color = Color(0xFFF6E2A6),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Mỗi tab lưu cấu hình riêng và chạy độc lập.",
+                    color = Color(0xFF94A3B8),
+                    fontSize = 9.5.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .heightIn(max = minOf(380.dp, (LocalConfiguration.current.screenHeightDp * 0.56f).dp))
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    if (tabCount > 1) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            for (i in 0 until tabCount) {
+                                val isSelected = i == tabIndex
+                                val isTabOn = if (isSelected) draft.on else (configs.getOrNull(i)?.on == true)
+                                val chipShape = RoundedCornerShape(6.dp)
+                                Row(
+                                    modifier = Modifier
+                                        .clip(chipShape)
+                                        .background(if (isSelected) Color(0xFF1D4ED8) else Color(0xB80A110E))
+                                        .border(
+                                            1.dp,
+                                            if (isSelected) Color(0xFFE6C67A) else Color(0xFF334155),
+                                            chipShape
+                                        )
+                                        .clickable { onSelectTab(i) }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        .testTag("auto_tab_chip_$i"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isTabOn) Color(0xFF10B981) else Color(0xFF475569))
+                                    )
+                                    Text(
+                                        text = "Tab ${i + 1}",
+                                        color = if (isSelected) Color.White else Color(0xFFCBD5E1),
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(8.dp))
+                    }
+
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auto_master_switch"),
+                        shape = RoundedCornerShape(6.dp),
+                        color = if (draft.on) Color(0xFF064E3B) else Color(0xB80A110E),
+                        border = BorderStroke(
+                            1.dp,
+                            if (draft.on) Color(0xFF10B981) else Color(0xFF334155)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Bật tự động cho Tab ${tabIndex + 1}",
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    text = if (draft.on) {
+                                        "🟢 Đang chạy tự động cho Tab ${tabIndex + 1}"
+                                    } else {
+                                        "⚪ Đang tắt — gạt công tắc để auto app bắt đầu hoạt động"
+                                    },
+                                    color = if (draft.on) Color(0xFF6EE7B7) else Color(0xFF94A3B8),
+                                    fontSize = 9.sp
+                                )
+                            }
+                            Switch(
+                                checked = draft.on,
+                                onCheckedChange = { enabled ->
+                                    val updated = buildDraftConfig().copy(on = enabled)
+                                    draft = updated
+                                    statusNotice = if (enabled) {
+                                        "🟢 Đã bật tự động cho Tab ${tabIndex + 1}"
+                                    } else {
+                                        "⚪ Đã tắt tự động cho Tab ${tabIndex + 1}"
+                                    }
+                                    onToggleAuto(tabIndex, enabled, updated)
+                                },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = Color(0xFF10B981),
+                                    uncheckedThumbColor = Color(0xFF94A3B8),
+                                    uncheckedTrackColor = Color(0xC7131E1A)
+                                )
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HbSection("Chế độ chính (khi rảnh)") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            listOf("quest" to "📜 Nhiệm Vụ", "farm" to "🔥 Luyện Công", "tower" to "🗼 Leo Tháp").forEach { (k, lb) ->
+                                CraftChip(text = lb, selected = draft.main == k, tag = "hb_main_$k") { draft = draft.copy(main = k) }
+                            }
+                        }
+                        Text("Đánh quái, thuốc, mặc/bán/sửa đồ, cộng điểm, Dã Tẩu: dùng bảng Trợ Thủ của game.", color = Color(0xFF94A3B8), fontSize = 9.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    HbSection("Theo giờ – ưu tiên cao nhất") {
+                        AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 1) – tự dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
+                        AutoCheckRow("🔥 Lửa Trại (ưu tiên 2) – 00, 03 … 21 giờ, 30 phút ở Quảng Trường Ba Lăng Huyện", draft.luaTrai, "hb_luaTrai") { draft = draft.copy(luaTrai = it) }
+                        AutoCheckRow("🌍 Boss Thế Giới (ưu tiên 3) – top 10 sát thương có quà", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
+                    }
+                    HbSection("Hằng ngày") {
+                        AutoCheckRow("Nhận Điểm danh", draft.diemDanh, "hb_diemDanh") { draft = draft.copy(diemDanh = it) }
+                        AutoCheckRow("Nhận quà Mốc cấp", draft.mocCap, "hb_mocCap") { draft = draft.copy(mocCap = it) }
+                        AutoCheckRow("Nhận Linh khí (+kinh nghiệm 8 giờ)", draft.linhKhi, "hb_linhKhi") { draft = draft.copy(linhKhi = it) }
+                        AutoCheckRow("Phó bản (đi hết lượt)", draft.pb, "hb_pb") { draft = draft.copy(pb = it) }
+                        AutoCheckRow("Tông Sư (đánh hết lượt miễn phí)", draft.tongSu, "hb_tongSu") { draft = draft.copy(tongSu = it) }
+                        AutoCheckRow("Boss tuần (3 lượt/tuần + nhận rương tuần)", draft.bossTuan, "hb_bossTuan") { draft = draft.copy(bossTuan = it) }
+                    }
+                    HbSection("Tốn KNB / điểm") {
+                        AutoNumberRow("Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái)", ldtSoText, "cái", 5, "hb_ldtSo") { ldtSoText = it }
+                        AutoNumberRow("Luôn giữ lại ít nhất", knbGiuText, "KNB", AutoConfig.KNB_GIU_MAX, "hb_knbGiu") { knbGiuText = it }
+                        AutoCheckRow("Mở rương Phúc Duyên (Mở hết – mặc định tắt)", draft.ruongPd, "hb_ruongPd") { draft = draft.copy(ruongPd = it) }
+                        AutoNumberRow("… khi Điểm Phúc Duyên từ", ruongPdMinText, "điểm", 1_000_000, "hb_ruongPdMin") { ruongPdMinText = it }
+                    }
+                    HbSection("Chuyển Sinh & khác") {
+                        AutoCheckRow("Tự Chuyển Sinh khi đủ cấp (CS1–10: 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300)", draft.autoCs, "hb_autoCs") { draft = draft.copy(autoCs = it) }
+                        AutoNumberRow("Tạm dừng khi bạn tự bấm trong game", pauseSecText, "giây", 600, "hb_pauseSec") { pauseSecText = it }
+                    }
+                }
+
+                statusNotice?.let { msg ->
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = msg,
+                        color = Color(0xFF6EE7B7),
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("auto_save_notice")
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    JxButton3D(
+                        onClick = {
+                            onSave(tabIndex, buildDraftConfig())
+                            statusNotice = if (draft.on) {
+                                "✅ Đã lưu cài đặt cho Tab ${tabIndex + 1}"
+                            } else {
+                                "✅ Đã lưu cài đặt Tab ${tabIndex + 1} (gạt công tắc Bật tự động để chạy)"
+                            }
+                        },
+                        topColor = Color(0xFF0369A1),
+                        bottomColor = Color(0xFF0C4A6E),
+                        bevelColor = Color(0xFF082F49),
+                        borderHighlight = Color(0xFFF6E2A6),
+                        cornerRadius = 8.dp,
+                        depth = 3.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("save_auto_config_button")
+                    ) {
+                        Text(
+                            text = "Lưu Tab ${tabIndex + 1}",
+                            color = Color(0xFFF5EFE0),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                    }
+
+                    JxButton3D(
+                        onClick = {
+                            onSaveAll(buildDraftConfig())
+                            statusNotice = "✅ Đã lưu và BẬT auto cho tất cả $tabCount tab"
+                        },
+                        topColor = Color(0xFF0F7657),
+                        bottomColor = Color(0xFF064E3B),
+                        bevelColor = Color(0xFF03291E),
+                        borderHighlight = Color(0xFFF6E2A6),
+                        cornerRadius = 8.dp,
+                        depth = 3.dp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("save_all_auto_config_button")
+                    ) {
+                        Text(
+                            text = "Lưu tất cả",
+                            color = Color(0xFFF6E2A6),
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    JxButton3D(
+                        onClick = { onResetCounters(tabIndex) },
+                        topColor = Color(0xFF7F1D1D),
+                        bottomColor = Color(0xFF450A0A),
+                        bevelColor = Color(0xFF280505),
+                        borderHighlight = Color(0xFFF87171),
+                        cornerRadius = 8.dp,
+                        depth = 2.5.dp,
+                        modifier = Modifier
+                            .height(44.dp)
+                            .testTag("auto_reset_counters_button")
+                    ) {
+                        Text("Đặt lại bộ đếm", color = Color(0xFFFCA5A5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(modifier = Modifier.weight(1f))
+                    JxButton3D(
+                        onClick = onDismiss,
+                        topColor = Color(0xFF23322C),
+                        bottomColor = Color(0xFF121B17),
+                        bevelColor = Color(0xFF060A08),
+                        borderHighlight = Color(0xFFE6C67A).copy(alpha = 0.6f),
+                        cornerRadius = 8.dp,
+                        depth = 2.5.dp,
+                        modifier = Modifier
+                            .height(44.dp)
+                            .testTag("auto_cancel_button")
+                    ) {
+                        Text("Đóng", color = Color(0xFFF5EFE0), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AfterDailyActionSelector(
+    enabled: Boolean,
+    afterDailyFarm: Boolean,
+    farmMap: String,
+    afterDailyThap: Boolean,
+    thapAfterMode: String,
+    onToggleFarm: (Boolean) -> Unit,
+    onSelectMap: (String) -> Unit,
+    onToggleThap: (Boolean) -> Unit,
+    onSelectThapMode: (String) -> Unit
+) {
+    var mapExpanded by remember { mutableStateOf(false) }
+    val normalizedThapMode = AutoConfig.normalizeThapAfterMode(thapAfterMode)
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 2.dp, bottom = 6.dp)
+            .testTag("auto_after_daily_section"),
+        shape = RoundedCornerShape(6.dp),
+        color = Color(0xB80A110E),
+        border = BorderStroke(1.dp, if (enabled) Color(0xFF10B981) else Color(0xFF334155))
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(
+                text = if (enabled) {
+                    "Xong Dã Tẩu & Phó Bản sẽ tự chuyển:"
+                } else {
+                    "Tích dòng trên để chọn Luyện Công hoặc Leo Tháp sau khi hết hoạt động:"
+                },
+                color = if (enabled) Color(0xFF6EE7B7) else Color(0xFF94A3B8),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Medium
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Hàng 1: Luyện Công + Chọn map
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clickable { onToggleFarm(!afterDailyFarm) }
+                        .testTag("auto_check_afterDailyFarm"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = afterDailyFarm,
+                        onCheckedChange = onToggleFarm,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = Color(0xFF10B981),
+                            uncheckedColor = Color(0xFF64748B)
+                        )
+                    )
+                    Text(
+                        text = "Luyện Công",
+                        color = if (afterDailyFarm) Color.White else Color(0xFFCBD5E1),
+                        fontSize = 10.sp,
+                        fontWeight = if (afterDailyFarm) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1
+                    )
+                }
+
+                Box(modifier = Modifier.weight(1f)) {
+                    val boxShape = RoundedCornerShape(6.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 40.dp)
+                            .clip(boxShape)
+                            .background(Color(0xC7131E1A))
+                            .border(
+                                1.dp,
+                                if (afterDailyFarm && farmMap.isNotBlank()) Color(0xFF10B981) else Color(0xFF475569),
+                                boxShape
+                            )
+                            .clickable { mapExpanded = true }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                            .testTag("auto_farm_map_dropdown"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = normalize130MapName(farmMap),
+                            color = if (farmMap.isNotBlank()) Color.White else Color(0xFF94A3B8),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.ArrowDropDown,
+                            contentDescription = "Chọn map",
+                            tint = Color(0xFF94A3B8),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+
+                    DropdownMenu(
+                        expanded = mapExpanded,
+                        onDismissRequest = { mapExpanded = false },
+                        modifier = Modifier
+                            .background(Color(0xB80A110E))
+                            .heightIn(max = 320.dp)
+                    ) {
+                        listOf("Mạc Bắc Thảo Nguyên", "Vi sơn đảo").forEach { mName ->
+                            val isChecked = normalize130MapName(farmMap) == mName
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = if (isChecked) "✓ $mName" else mName,
+                                        color = if (isChecked) Color(0xFF6EE7B7) else Color.White,
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isChecked) FontWeight.Bold else FontWeight.Normal
+                                    )
+                                },
+                                onClick = {
+                                    mapExpanded = false
+                                    onSelectMap(mName)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            // Hàng 2: Leo Tháp + Xa em ra / Bình thường
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 44.dp)
+                        .clickable { onToggleThap(!afterDailyThap) }
+                        .testTag("auto_check_afterDailyThap"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = afterDailyThap,
+                        onCheckedChange = onToggleThap,
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = Color(0xFF10B981),
+                            uncheckedColor = Color(0xFF64748B)
+                        )
+                    )
+                    Text(
+                        text = "Leo Tháp",
+                        color = if (afterDailyThap) Color.White else Color(0xFFCBD5E1),
+                        fontSize = 10.sp,
+                        fontWeight = if (afterDailyThap) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1
+                    )
+                }
+
+                val modes = listOf(
+                    Triple(AutoConfig.THAP_MODE_ORBIT, "Xa em ra", "auto_thap_mode_orbit"),
+                    Triple(AutoConfig.THAP_MODE_NORMAL, "Bình thường", "auto_thap_mode_normal")
+                )
+                modes.forEach { (modeKey, modeLabel, tag) ->
+                    val isSel = afterDailyThap && normalizedThapMode == modeKey
+                    val shape = RoundedCornerShape(6.dp)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 36.dp)
+                            .clip(shape)
+                            .background(if (isSel) Color(0xFF065F46) else Color(0xC7131E1A))
+                            .border(1.dp, if (isSel) Color(0xFF10B981) else Color(0xFF475569), shape)
+                            .clickable { onSelectThapMode(modeKey) }
+                            .testTag(tag),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = modeLabel,
+                            color = if (isSel) Color.White else Color(0xFF94A3B8),
+                            fontSize = 9.5.sp,
+                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable
+private fun AutoCheckRow(
+    label: String,
+    checked: Boolean,
+    testTag: String? = null,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .clickable { onChange(!checked) }
+            .padding(vertical = 1.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = CheckboxDefaults.colors(
+                checkedColor = Color(0xFF10B981),
+                uncheckedColor = Color(0xFF64748B)
+            )
+        )
+        Text(
+            text = label,
+            color = Color(0xFFCBD5E1),
+            fontSize = 10.sp,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun MainSkill9xSelector(
+    sectRaw: String,
+    selectedSkillId: String,
+    resolvedStyle: String?,
+    onSelectSkill: (String) -> Unit
+) {
+    var sectExpanded by remember { mutableStateOf(false) }
+    var skillExpanded by remember { mutableStateOf(false) }
+    val allSects = remember {
+        AutoConfig.ALL_9X_SKILLS.map { it.sectKey to it.sectLabel }.distinct()
+    }
+    val detectedSectKey = AutoConfig.normalizeSectKey(sectRaw)
+    val selectedSkill = AutoConfig.findMainSkill(selectedSkillId)
+    var manualSectKey by remember(sectRaw) { mutableStateOf<String?>(null) }
+    val effectiveSectKey = manualSectKey ?: selectedSkill?.sectKey ?: detectedSectKey
+    val effectiveSectLabel = allSects.firstOrNull { it.first == effectiveSectKey }?.second
+    val availableSkills = if (effectiveSectKey != null) {
+        AutoConfig.ALL_9X_SKILLS.filter { it.sectKey == effectiveSectKey }
+    } else {
+        AutoConfig.ALL_9X_SKILLS
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 4.dp, bottom = 6.dp)
+    ) {
+        Text(
+            text = if (effectiveSectLabel != null) {
+                "Cấu hình Leo Tháp • Môn phái: $effectiveSectLabel"
+            } else {
+                "Cấu hình Leo Tháp • Môn phái & Chiêu chính (Tự động hoặc chọn tay):"
+            },
+            color = if (effectiveSectLabel != null) Color(0xFFE6C67A) else Color(0xFFF6E2A6),
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .padding(bottom = 4.dp)
+                .testTag("auto_detected_sect_label")
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Box(modifier = Modifier.weight(0.95f)) {
+                val boxShape = RoundedCornerShape(6.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clip(boxShape)
+                        .background(Color(0xB80A110E))
+                        .border(1.dp, if (effectiveSectLabel != null) Color(0xFFE6C67A) else Color(0xFF475569), boxShape)
+                        .clickable { sectExpanded = true }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("auto_manual_sect_dropdown"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = effectiveSectLabel ?: "Phái: Tự động",
+                        color = if (effectiveSectLabel != null) Color.White else Color(0xFF94A3B8),
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = "Chọn môn phái",
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                DropdownMenu(
+                    expanded = sectExpanded,
+                    onDismissRequest = { sectExpanded = false },
+                    modifier = Modifier
+                        .background(Color(0xB80A110E))
+                        .heightIn(max = 320.dp)
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "🤖 Tự động nhận diện phái",
+                                color = Color(0xFF6EE7B7),
+                                fontSize = 11.sp
+                            )
+                        },
+                        onClick = {
+                            sectExpanded = false
+                            manualSectKey = null
+                            onSelectSkill("")
+                        }
+                    )
+                    allSects.forEach { (sKey, sLabel) ->
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = sLabel,
+                                    color = if (effectiveSectKey == sKey) Color(0xFFE6C67A) else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (effectiveSectKey == sKey) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            onClick = {
+                                sectExpanded = false
+                                manualSectKey = sKey
+                                if (selectedSkill != null && selectedSkill.sectKey != sKey) {
+                                    onSelectSkill("")
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
+            Box(modifier = Modifier.weight(1.35f)) {
+                val boxShape = RoundedCornerShape(6.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clip(boxShape)
+                        .background(Color(0xB80A110E))
+                        .border(
+                            1.dp,
+                            if (selectedSkill != null) Color(0xFF10B981) else Color(0xFF475569),
+                            boxShape
+                        )
+                        .clickable { skillExpanded = true }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .testTag("auto_main_skill_dropdown"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = selectedSkill?.displayName ?: "Chiêu: Tự động",
+                        color = if (selectedSkill != null) Color.White else Color(0xFF94A3B8),
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontWeight = if (selectedSkill != null) FontWeight.SemiBold else FontWeight.Normal,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.ArrowDropDown,
+                        contentDescription = "Chọn chiêu chính 9x",
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = skillExpanded,
+                    onDismissRequest = { skillExpanded = false },
+                    modifier = Modifier
+                        .background(Color(0xB80A110E))
+                        .heightIn(max = 320.dp)
+                ) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = "🤖 Tự động nhận diện chiêu",
+                                color = Color(0xFF6EE7B7),
+                                fontSize = 11.sp
+                            )
+                        },
+                        modifier = Modifier.testTag("auto_main_skill_clear"),
+                        onClick = {
+                            skillExpanded = false
+                            onSelectSkill("")
+                        }
+                    )
+                    availableSkills.forEach { skill ->
+                        val styleText = if (skill.combatStyle == AutoConfig.ORBIT_MELEE) "Gần 90" else "Xa 400"
+                        val label = if (effectiveSectKey != null) {
+                            "${skill.displayName} · $styleText"
+                        } else {
+                            "[${skill.sectLabel}] ${skill.displayName} · $styleText"
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = label,
+                                    color = if (selectedSkill?.id == skill.id) Color(0xFF6EE7B7) else Color.White,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (selectedSkill?.id == skill.id) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            modifier = Modifier.testTag("auto_main_skill_option_${skill.id}"),
+                            onClick = {
+                                skillExpanded = false
+                                manualSectKey = skill.sectKey
+                                onSelectSkill(skill.id)
+                            }
+                        )
+                    }
+                }
+            }
+        }
+
+        val resolvedText = when (resolvedStyle) {
+            AutoConfig.ORBIT_MELEE -> "Tầm đánh: Đánh gần (giữ cự ly 90, bước 20°)"
+            AutoConfig.ORBIT_RANGED -> "Tầm đánh: Đánh xa (giữ cự ly 400, bước 20°)"
+            else -> "Tầm đánh: Tự động nhận diện theo Môn phái & Chiêu chính khi vào Tháp"
+        }
+        Text(
+            text = resolvedText,
+            color = Color(0xFF6EE7B7),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier
+                .padding(top = 4.dp)
+                .testTag("auto_orbit_resolved_label")
+        )
+    }
+}
+@Composable
+private fun OrbitStyleSelector(
+    selectedStyle: String,
+    isOrbitEnabled: Boolean,
+    onSelect: (String) -> Unit
+) {
+    val normalized = AutoConfig.normalizeOrbitStyle(selectedStyle)
+    val options = listOf(
+        Triple(AutoConfig.ORBIT_AUTO, "Tự động", "auto_orbit_style_auto"),
+        Triple(AutoConfig.ORBIT_MELEE, "Đánh gần (90)", "auto_orbit_style_melee"),
+        Triple(AutoConfig.ORBIT_RANGED, "Đánh xa (400)", "auto_orbit_style_ranged")
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 28.dp, end = 4.dp, bottom = 6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            options.forEach { (key, label, tag) ->
+                val isSelected = normalized == key
+                val shape = RoundedCornerShape(6.dp)
+                val bgColor = when {
+                    isSelected && isOrbitEnabled -> Color(0xFF065F46)
+                    isSelected -> Color(0xFF1E3A5F)
+                    else -> Color(0xB80A110E)
+                }
+                val borderColor = when {
+                    isSelected && isOrbitEnabled -> Color(0xFF10B981)
+                    isSelected -> Color(0xFFE6C67A)
+                    else -> Color(0xFF334155)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(shape)
+                        .background(bgColor)
+                        .border(1.dp, borderColor, shape)
+                        .clickable { onSelect(key) }
+                        .testTag(tag),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        color = if (isSelected) Color.White else Color(0xFF94A3B8),
+                        fontSize = 10.sp,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+        Text(
+            text = "Chọn chiêu chính 9x ở trên để giữ khoảng cách 90 / 400 quanh mục tiêu trong Tháp",
+            color = Color(0xFF64748B),
+            fontSize = 8.5.sp,
+            modifier = Modifier.padding(top = 3.dp)
+        )
+    }
+}
+
+@Composable
+private fun AutoNumberRow(
+    label: String,
+    value: String,
+    suffix: String,
+    max: Int,
+    testTag: String,
+    onChange: (String) -> Unit
+) {
+    Column(modifier = Modifier.padding(vertical = 3.dp)) {
+        Text(text = label, color = Color(0xFFCBD5E1), fontSize = 10.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = value,
+                onValueChange = { raw ->
+                    val digits = raw.filter { it.isDigit() }
+                    onChange(if (digits.isEmpty()) "" else digits.take(9))
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Color(0xFFE6C67A),
+                    unfocusedBorderColor = Color(0xFF475569),
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White
+                ),
+                textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp),
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(52.dp)
+                    .testTag(testTag)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = suffix,
+                color = Color(0xFF94A3B8),
+                fontSize = 9.sp,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Text(
+            text = "tối đa $max",
+            color = Color(0xFF64748B),
+            fontSize = 8.sp
+        )
+    }
+}
+
+@Composable
+private fun CraftChip(text: String, selected: Boolean, tag: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected) Color(0xFF581C87) else Color(0xC7131E1A))
+            .border(1.dp, if (selected) Color(0xFFC084FC) else Color(0xFF475569), RoundedCornerShape(6.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .testTag(tag),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Color.White else Color(0xFFCBD5E1),
+            fontSize = 9.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+@Composable
+private fun CraftTypeRow(
+    label: String,
+    elem: String,
+    prefs: List<String>,
+    testTag: String,
+    onElem: (String) -> Unit,
+    onPrefs: (List<String>) -> Unit
+) {
+    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+        Text(text = label, color = Color(0xFFE9D5FF), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(top = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            AutoConfig.CRAFT_ELEMS.forEach { (key, name) ->
+                CraftChip("Hệ: " + name, elem == key, testTag + "_elem_" + key) { onElem(key) }
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(top = 3.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            AutoConfig.CRAFT_LINES.forEach { (key, name) ->
+                val idx = prefs.indexOf(key)
+                CraftChip(
+                    text = if (idx >= 0) (idx + 1).toString() + "· " + name else name,
+                    selected = idx >= 0,
+                    tag = testTag + "_line_" + key
+                ) {
+                    onPrefs(if (idx >= 0) prefs.filterNot { it == key } else prefs + key)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutoTextRow(
+    label: String,
+    value: String,
+    hint: String,
+    testTag: String,
+    onChange: (String) -> Unit
+) {
+    Column(modifier = Modifier.padding(vertical = 3.dp)) {
+        Text(text = label, color = Color(0xFFCBD5E1), fontSize = 10.sp)
+        OutlinedTextField(
+            value = value,
+            onValueChange = onChange,
+            singleLine = true,
+            placeholder = { Text(hint, color = Color(0xFF64748B), fontSize = 10.sp) },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Color(0xFFE6C67A),
+                unfocusedBorderColor = Color(0xFF475569),
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White
+            ),
+            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 11.sp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+                .testTag(testTag)
+        )
+    }
+}
+
+private fun parseClamped(text: String, max: Int): Int {
+    val v = text.toIntOrNull() ?: 0
+    return if (v < 0) 0 else if (v > max) max else v
+}
+
+
+@Composable
+private fun HbSection(title: String, content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+        shape = RoundedCornerShape(6.dp),
+        color = Color(0xB80A110E),
+        border = BorderStroke(1.dp, Color(0xFF334155))
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Text(text = title, color = Color(0xFFE6C67A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            content()
+        }
+    }
+}

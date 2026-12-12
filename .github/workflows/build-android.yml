@@ -1,0 +1,103 @@
+﻿name: Build Android APK Vo Lam Hung Ba
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'app/**'
+      - 'shared/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - '.github/workflows/build-android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Extract app version
+        id: appver
+        shell: bash
+        run: |
+          VER=$(grep -oE '"[0-9]+\.[0-9]+\.[0-9]+"' app/build.gradle.kts | tail -n 1 | tr -d '"')
+          if [ -z "$VER" ]; then
+            VER="1.0.0"
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          echo "Detected version: v$VER"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Decode release keystore
+        shell: pwsh
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if (([string]::IsNullOrWhiteSpace($env:KEYSTORE_BASE64)) -or ([string]::IsNullOrWhiteSpace($env:STORE_PASSWORD)) -or ([string]::IsNullOrWhiteSpace($env:KEY_PASSWORD))) {
+            Write-Host "Chua co Secrets KEYSTORE_BASE64/STORE_PASSWORD/KEY_PASSWORD -> ky APK bang debug.keystore trong repo"
+            exit 0
+          }
+          $bytes = [Convert]::FromBase64String($env:KEYSTORE_BASE64.Trim())
+          $appDir = Get-ChildItem -Path $PWD -Filter "build.gradle.kts" -Recurse | Where-Object { $_.Directory.Name -eq "app" } | Select-Object -First 1
+          if ($appDir) {
+            $projRoot = $appDir.Directory.Parent.FullName
+          } else {
+            $projRoot = $PWD
+          }
+          $outPath = Join-Path $projRoot "my-upload-key.jks"
+          [IO.File]::WriteAllBytes($outPath, $bytes)
+          Write-Host "Wrote keystore to $outPath"
+
+      - name: Sync shared auto into app resources
+        run: |
+          mkdir -p app/src/main/resources/vlhb
+          cp shared/auto.js app/src/main/resources/vlhb/bootstrap.js
+          cp shared/login.js app/src/main/resources/vlhb/login.js
+          python3 -c "import json;print(json.load(open('shared/meta.json'))['ver'])" > app/src/main/resources/vlhb/ver.txt
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Build signed Release APK
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          GW_PATH=$(find . -maxdepth 4 -name "gradlew" -type f | head -n 1)
+          if [ -n "$GW_PATH" ]; then
+            chmod +x "$GW_PATH"
+            PROJ_DIR=$(dirname "$GW_PATH")
+            cd "$PROJ_DIR"
+            ./gradlew assembleRelease --no-daemon
+          else
+            GRADLE_ROOT=$(find . -maxdepth 4 -name "settings.gradle.kts" -type f | head -n 1)
+            if [ -n "$GRADLE_ROOT" ]; then
+              cd "$(dirname "$GRADLE_ROOT")"
+            fi
+            gradle assembleRelease --no-daemon
+          fi
+
+      - name: Publish Release APK
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.appver.outputs.version }}
+          name: "VL Hung Ba Android v${{ steps.appver.outputs.version }}"
+          files: "**/app/build/outputs/apk/release/*.apk"
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
