@@ -20,10 +20,12 @@
   var DEF = {
     on: false, main: 'quest',               // chế độ chính khi rảnh: quest (Dã Tẩu, Sát Thủ, thuyền) | farm | tower
     diemDanh: true, mocCap: true, linhKhi: true,
-    ruongPd: false, ruongPdMin: 300,         // mở rương Phúc Duyên khi điểm >= mức này
+    ruongPd: false, ruongPdMin: 300,
+    moHongBao: false,                       // tự mở Tiểu Hồng Bao (vàng) + Đại Hồng Bao (KNB) trong túi – bật cho acc chính, tắt cho acc phụ         // mở rương Phúc Duyên khi điểm >= mức này
     ldtSo: 0, knbGiu: 0,                   // mua Lệnh Bài Dã Tẩu (100 KNB/cái, tối đa 5/ngày, mặc định 0 = tắt); giữ lại ít nhất knbGiu KNB
     pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true,
     autoCs: false,                          // tự Chuyển Sinh khi đủ cấp
+    partyRole: 'OFF', partyLeader: '', partyInvite: '',   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
   };
   var cfg = {};
@@ -105,6 +107,30 @@
     }
     await closeModal();
   }
+  // Hồng Bao: dùng bảng mở Hồng Bao của game (như bấm vật phẩm trong túi) → "Mở Hết" / "Mở 1 Cái"
+  async function taskHongBao() {
+    if (!cfg.moHongBao || Date.now() - (A.hbT || 0) < 10 * 60e3) return;
+    A.hbT = Date.now();
+    var openFn = g('openHongBaoModal'); if (typeof openFn !== 'function') return;
+    var kinds = [['hb', 'Tiểu Hồng Bao'], ['dhb', 'Đại Hồng Bao']];
+    for (var k = 0; k < kinds.length; k++) {
+      var key = kinds[k][0], s = S(), have = (s.mats && s.mats.misc && s.mats.misc[key]) | 0;
+      if (have <= 0) continue;
+      await closeModal();
+      try { openFn(key); } catch (e) { continue; }
+      await sl(900);
+      var b = $('#hbOpenAll') || Array.prototype.filter.call(document.querySelectorAll('#modal button, #mBody button'), function (x) { return vis(x) && !x.disabled && /^Mở 1 Cái/i.test(txt(x)); })[0];
+      if (!b || !vis(b) || b.disabled) { log('[Hồng Bao] Không thấy nút mở ' + kinds[k][1]); await closeModal(); continue; }
+      var gold0 = s.gold, knb0 = s.knb;
+      b.click();
+      for (var w = 0; w < 12; w++) { await sl(500); var nh = (S().mats && S().mats.misc && S().mats.misc[key]) | 0; if (nh < have) break; }
+      var left = (S().mats && S().mats.misc && S().mats.misc[key]) | 0;
+      if (left < have) log('[Hồng Bao] Mở ' + (have - left) + ' ' + kinds[k][1] + (key === 'hb' ? ' → +' + Math.max(0, Math.round(S().gold - gold0)).toLocaleString('vi-VN') + ' lượng' : ' → +' + Math.max(0, Math.round(S().knb - knb0)) + ' KNB'));
+      else log('[Hồng Bao] Bấm mở ' + kinds[k][1] + ' nhưng số lượng chưa giảm – thử lại sau 10 phút');
+      var c = $('#hbClose'); if (c && vis(c)) { c.click(); await sl(300); }
+      await closeModal();
+    }
+  }
   async function taskLinhKhi() {
     if (!cfg.linhKhi || done('lk')) return;
     if (!(await openAct('Linh khí'))) return;
@@ -182,16 +208,20 @@
   // Chuyển Sinh: CS 1–10 cấp 100; 11–50: 150; 51–100: 180; 101–150: 200; 151–200: 220; 201–250: 250; 251–300: 280; 301–500: 300
   function csNeed(next) { return next <= 10 ? 100 : next <= 50 ? 150 : next <= 100 ? 180 : next <= 150 ? 200 : next <= 200 ? 220 : next <= 250 ? 250 : next <= 300 ? 280 : 300; }
   async function taskCs() {
-    if (!cfg.autoCs || Date.now() - A.csT < 5 * 60e3) return false;
+    var s = S(), reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, need = csNeed(reb + 1);
+    if ((s.lvl | 0) < need) return false;
+    if (!cfg.autoCs) { if (Date.now() - (A.csOffT || 0) > 30 * 60e3) { A.csOffT = Date.now(); log('[Chuyển Sinh] Đã đủ cấp ' + need + ' để lên CS ' + (reb + 1) + ' nhưng mục "Tự Chuyển Sinh" đang TẮT (bật trong Cài đặt)'); } return false; }
+    if (Date.now() - A.csT < 5 * 60e3) return false;
     A.csT = Date.now();
-    var s = S(), reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0;
-    if ((s.lvl | 0) < csNeed(reb + 1)) return false;
+    log('[Chuyển Sinh] Đủ cấp (' + s.lvl + '/' + need + ') → Chuyển Sinh lần ' + (reb + 1));
     await closeModal();
-    var t = $('#tabs [data-t="char"]'); if (t) { t.click(); await sl(800); }
-    var b = $('#bReb'); if (!b || !vis(b) || b.disabled) return false;
-    b.click(); await sl(1200);
+    var t = $('#tabs [data-t="char"]'); if (t) { t.click(); await sl(900); } else log('[Chuyển Sinh] Không thấy tab Nhân vật');
+    var b = $('#bReb');
+    if (!b) b = Array.prototype.filter.call(document.querySelectorAll('button'), function (x) { return vis(x) && /^\W*Chuyển Sinh\b/i.test(txt(x)) && !/lần/i.test(txt(x)); })[0];
+    if (!b || !vis(b) || b.disabled) { log('[Chuyển Sinh] Không bấm được nút "Chuyển Sinh" ở tab Nhân vật (' + (!b ? 'không thấy nút' : b.disabled ? 'nút đang mờ' : 'nút bị ẩn') + ') – thử lại sau 5 phút'); return true; }
+    b.click(); await sl(1300);
     // Bảng "Chuyển sinh x/500 lần" → nút "Chuyển sinh lần N" → hộp xác nhận của trình duyệt (confirm) "… Tiếp tục?" → OK
-    var c = bodyBtns(/^Chuyển sinh lần/i)[0];
+    var c = Array.prototype.filter.call(document.querySelectorAll('#modal button, #mBody button, [role=dialog] button'), function (x) { return vis(x) && !x.disabled && /Chuyển sinh lần\s*\d+/i.test(txt(x)); })[0];
     if (!c) { log('[Chuyển Sinh] Không thấy nút "Chuyển sinh lần …" (chưa đủ cấp?) · ' + txt($('#mBody')).slice(-160)); await closeModal(); return true; }
     var okConfirm = false, cf = window.confirm;
     window.confirm = function (msg) { if (/Chuyển sinh/i.test(String(msg))) { okConfirm = true; return true; } return cf.apply(window, arguments); };
@@ -221,6 +251,55 @@
     try { window.postMessage({ vlm: 'st', st: st }, '*'); } catch (e) {}
   }
 
+  // ---------- tổ đội (gọi hàm Tổ đội của game như khi người chơi bấm; tối đa 4 người) ----------
+  var PTA = { t: 0, fetchT: 0, invT: {}, warn: {} };
+  function normName(x) { return String(x || '').trim().toLowerCase(); }
+  function ptWarn(k, m) { if (!PTA.warn[k] || Date.now() - PTA.warn[k] > 30 * 60e3) { PTA.warn[k] = Date.now(); log(m); } }
+  async function taskParty() {
+    var role = String(cfg.partyRole || 'OFF').toUpperCase();
+    if (role !== 'LEADER' && role !== 'MEMBER') return;
+    if (Date.now() - PTA.t < 15000) return; PTA.t = Date.now();
+    var PT = g('PT'), s = S(); if (!PT || !s) return;
+    var fetchState = g('partyFetchState');
+    if (typeof fetchState === 'function' && Date.now() - PTA.fetchT > 60000) { PTA.fetchT = Date.now(); try { await fetchState(true); } catch (e) {} }
+    var me = normName(s.name), myId = (g('NET') || {}).user && g('NET').user.id;
+    var mems = Array.isArray(PT.mems) && PT.pid ? PT.mems : [];
+    var memNames = mems.map(function (m) { return normName(m && (m.name || m.n)); });
+    var max = g('PARTY_MAX') || 4;
+    if (role === 'MEMBER') {
+      var lead = normName(cfg.partyLeader);
+      if (!lead) { ptWarn('nolead', '[Tổ đội] Chưa nhập tên chủ tổ đội – không đồng ý lời mời nào'); return; }
+      if (mems.length > 1) {
+        if (memNames.indexOf(lead) < 0) ptWarn('other', '[Tổ đội] Đang ở tổ đội khác (không có ' + cfg.partyLeader + ') – auto không tự rời đội');
+        return;
+      }
+      var inv = (PT.invites || []).filter(function (v) { return normName(v && v.fromName) === lead; })[0];
+      var ans = g('partyAnswerInvite');
+      if (inv && typeof ans === 'function') {
+        try { await ans(inv.id, true); log('[Tổ đội] Đồng ý lời mời của ' + inv.fromName); } catch (e) { log('[Tổ đội] Lỗi khi đồng ý lời mời: ' + (e && e.message || e)); }
+      }
+      return;
+    }
+    // LEADER
+    if (mems.length > 1 && PT.leader && myId && PT.leader !== myId) { ptWarn('notlead', '[Tổ đội] Bạn đang là thành viên tổ đội của người khác – không mời được'); return; }
+    if (mems.length >= max) return;
+    var want = String(cfg.partyInvite || '').split(/[,;\n]+/).map(function (x) { return x.trim(); }).filter(Boolean)
+      .filter(function (x) { return normName(x) !== me && memNames.indexOf(normName(x)) < 0; });
+    var inviteFn = g('partyInviteByName');
+    if (!want.length || typeof inviteFn !== 'function') return;
+    for (var i = 0; i < want.length && mems.length + i < max; i++) {
+      var k = normName(want[i]);
+      if (PTA.invT[k] && Date.now() - PTA.invT[k] < 90000) continue;   // mỗi người mời lại tối đa 90 giây / lần
+      PTA.invT[k] = Date.now();
+      try { await inviteFn(want[i]); log('[Tổ đội] Mời ' + want[i]); } catch (e) { log('[Tổ đội] Không mời được ' + want[i] + ': ' + (e && e.message || e)); }
+      await sl(1500);
+    }
+  }
+  function partyInfo() {
+    var PT = g('PT'); if (!PT || !PT.pid || !Array.isArray(PT.mems)) return '';
+    return PT.mems.length + '/' + (g('PARTY_MAX') || 4) + ' · ' + PT.mems.map(function (m) { return m && (m.name || m.n); }).filter(Boolean).join(', ');
+  }
+
   // ---------- vòng chính ----------
   async function tick() {
     try { postSt(); } catch (e) {}
@@ -235,6 +314,7 @@
       if (!inGame()) { st('Chờ vào game'); return; }
       tele();
       if (!cfg.on) { st('Auto đang tắt'); return; }
+      try { await taskParty(); } catch (e) {}
       var s = S(), R = g('R');
       if (R && R.deadT > 0) { st('Nhân vật đang trọng thương – chờ'); return; }
       var now = Date.now();
@@ -306,7 +386,7 @@
       // 4) Chuyển Sinh
       if (await taskCs()) return;
       // 5) việc một lần mỗi ngày
-      await taskGift(); await taskLinhKhi(); await taskLdt();
+      await taskGift(); await taskHongBao(); await taskLinhKhi(); await taskLdt();
       if (await taskTongSu()) return;
       if (await taskBossTuan()) return;
       // 6) Phó bản
@@ -329,7 +409,7 @@
     var x = { ten: s.name, phai: s.fac, lvl: s.lvl, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, mode: s.mode, act: A.act, gold: s.gold, knb: s.knb,
       dtToday: dtF ? dt.today | 0 : 0, dtMax: 40 + (dtF ? dt.extra | 0 : 0), ldt: (s.mats && s.mats.misc && s.mats.misc.ldt) | 0,
       pbCon: pbLeft(), towerBest: s.rw && s.rw.stat && s.rw.stat.towerBest, luaTrai: A.act === 'luaTrai', bossHk: A.act === 'bossHk', bossTg: A.act === 'bossTg',
-      lk: done('lk'), dd: done('dd'), ts: done('ts'), bt: done('bt'), csNeed: csNeed(((s.rw && s.rw.stat && s.rw.stat.reborn) | 0) + 1) };
+      party: partyInfo(), lk: done('lk'), dd: done('dd'), ts: done('ts'), bt: done('bt'), csNeed: csNeed(((s.rw && s.rw.stat && s.rw.stat.reborn) | 0) + 1) };
     var gb = s.gbState && s.gbState.active;
     var d = { x: x, actionStatus: A.status, online: !!(N && N.wsConnected), life: R && Math.round(R.life),
       // cho app Android (dải trạng thái)
@@ -483,10 +563,9 @@
   }
   function tick() {
     var nowIn = inGame();
-    if (nowIn && !wasIn) { var S = g('S'); log('[Vào game] ' + S.name + ' · cấp ' + S.lvl + ' · phái ' + S.fac + ' · bãi ' + S.stage + '/' + S.maxStage); setTimeout(function () { probe('vào game'); lastProbe = Date.now(); }, 4000); }
+    if (nowIn && !wasIn) { var S = g('S'); log('[Vào game] ' + S.name + ' · cấp ' + S.lvl + ' · phái ' + S.fac + ' · bãi ' + S.stage + '/' + S.maxStage); /* dò tự động đã tắt (nặng); bấm "Dò ngay" trong Cài đặt khi cần */ }
     if (!nowIn && wasIn) log('[Thoát game] Mất trạng thái đăng nhập');
     wasIn = nowIn;
-    if (nowIn && Date.now() - lastProbe > 15 * 60e3 && lastProbe) { lastProbe = Date.now(); probe('định kỳ 15 phút'); }
     tele();
   }
   setInterval(tick, 5000);

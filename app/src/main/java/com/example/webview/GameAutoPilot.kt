@@ -141,6 +141,7 @@ data class AutoConfig(
     val mocCap: Boolean = true,
     val linhKhi: Boolean = true,
     val ruongPd: Boolean = false,
+    val moHongBao: Boolean = false,
     val ruongPdMin: Int = 300,
     val ldtSo: Int = 0,
     val tongSu: Boolean = true,
@@ -216,6 +217,7 @@ data class AutoConfig(
         o.put("mocCap", mocCap)
         o.put("linhKhi", linhKhi)
         o.put("ruongPd", ruongPd)
+        o.put("moHongBao", moHongBao)
         o.put("ruongPdMin", ruongPdMin.coerceAtLeast(0))
         o.put("ldtSo", ldtSo.coerceIn(0, 5))
         o.put("tongSu", tongSu)
@@ -605,6 +607,7 @@ data class AutoConfig(
                 mocCap = o.optBoolean("mocCap", DEF.mocCap),
                 linhKhi = o.optBoolean("linhKhi", DEF.linhKhi),
                 ruongPd = o.optBoolean("ruongPd", DEF.ruongPd),
+                moHongBao = o.optBoolean("moHongBao", DEF.moHongBao),
                 ruongPdMin = o.optInt("ruongPdMin", DEF.ruongPdMin).coerceAtLeast(0),
                 ldtSo = o.optInt("ldtSo", DEF.ldtSo).coerceIn(0, 5),
                 tongSu = o.optBoolean("tongSu", DEF.tongSu),

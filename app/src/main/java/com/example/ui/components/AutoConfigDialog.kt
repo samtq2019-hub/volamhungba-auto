@@ -293,8 +293,29 @@ fun AutoConfigDialog(
                     HbSection("Tốn KNB / điểm") {
                         AutoNumberRow("Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái, 0 = tắt)", ldtSoText, "cái", 5, "hb_ldtSo") { ldtSoText = it }
                         AutoNumberRow("Luôn giữ lại ít nhất", knbGiuText, "KNB", AutoConfig.KNB_GIU_MAX, "hb_knbGiu") { knbGiuText = it }
-                        AutoCheckRow("Mở rương Phúc Duyên (Mở hết – mặc định tắt)", draft.ruongPd, "hb_ruongPd") { draft = draft.copy(ruongPd = it) }
+                        AutoCheckRow("Tự nhận Phúc Duyên – mở hết rương Phúc Duyên (nên bật acc chính, tắt acc phụ)", draft.ruongPd, "hb_ruongPd") { draft = draft.copy(ruongPd = it) }
                         AutoNumberRow("… khi Điểm Phúc Duyên từ", ruongPdMinText, "điểm", 1_000_000, "hb_ruongPdMin") { ruongPdMinText = it }
+                        AutoCheckRow("Tự mở Hồng Bao (Tiểu → vàng, Đại → KNB; nên bật acc chính, tắt acc phụ)", draft.moHongBao, "hb_moHongBao") { draft = draft.copy(moHongBao = it) }
+                    }
+                    HbSection("👥 Tổ đội (tối đa 4 người, +10% kinh nghiệm mỗi người thêm)") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            listOf(AutoConfig.PARTY_OFF to "Tắt", AutoConfig.PARTY_LEADER to "Chủ tổ đội (tự mời)", AutoConfig.PARTY_MEMBER to "Thành viên (tự đồng ý)").forEach { (k, lb) ->
+                                CraftChip(text = lb, selected = draft.partyRole == k, tag = "hb_party_$k") { draft = draft.copy(partyRole = k) }
+                            }
+                        }
+                        if (draft.partyRole == AutoConfig.PARTY_LEADER) {
+                            val slots = draft.partyInvite.split(",").map { it.trim() }.toMutableList().also { while (it.size < 3) it.add("") }
+                            for (slotIdx in 0 until 3) {
+                                AutoTextRow("Người ${slotIdx + 1}", slots[slotIdx], "Tên nhân vật", "hb_partyInvite_$slotIdx") { typed ->
+                                    val upd = slots.toMutableList()
+                                    upd[slotIdx] = typed.replace(",", "").replace(";", "").replace("\n", " ")
+                                    draft = draft.copy(partyInvite = upd.take(3).joinToString(",").trimEnd(','))
+                                }
+                            }
+                        }
+                        if (draft.partyRole == AutoConfig.PARTY_MEMBER) {
+                            AutoTextRow("Tên chủ tổ đội (chỉ đồng ý lời mời từ người này)", draft.partyLeader, "VD: Age Lạc Lối", "hb_partyLeader") { draft = draft.copy(partyLeader = it) }
+                        }
                     }
                     HbSection("Chuyển Sinh & khác") {
                         AutoCheckRow("Tự Chuyển Sinh khi đủ cấp (CS1–10: 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300)", draft.autoCs, "hb_autoCs") { draft = draft.copy(autoCs = it) }

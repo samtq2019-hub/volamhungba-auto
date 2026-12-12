@@ -45,10 +45,11 @@ let psbId = -1;
 
 // ---------- tiet kiem RAM (phai dat truoc khi app san sang; doi xong can khoi dong lai app) ----------
 (function earlyRamSwitches() {
-  let lowRam = true, noOcc = true;
+  // Hung Ba: mac dinh TAT che do may yeu (enable-low-end-device-mode lam game ve cham, giat). Chi bat khi nguoi dung tu bat lai sau ban 0.9 (perfHB1).
+  let lowRam = false, noOcc = true;
   try {
     const j = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'config.json'), 'utf8'));
-    if (j && j.hide && j.hide.lowRam === false) lowRam = false;
+    if (j && j.hide && j.hide.perfHB1 && j.hide.lowRam === true) lowRam = true;
     if (j && j.hide && j.hide.noOcclusion === false) noOcc = false;
   } catch (e) {}
   // 08/12 log build 118: an game / khay van 1 khung/giay du cua so giu tai cho (opacity 0.01) -> Windows van coi cua so bi che.
@@ -70,7 +71,7 @@ function defConfig() {
   const accs = [newAcc(0), newAcc(1)];
   return {
     accounts: accs,
-    hide: { lowRam: true, ramLimitMB: 0, lowMode: 'fps', hiddenFps: 30, thumbSec: 5, fpsActive: 30, fpsBg: 0, muteBg: true, lowPriority: false, perfV3: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
+    hide: { lowRam: false, perfHB1: true, ramLimitMB: 0, lowMode: 'fps', hiddenFps: 30, thumbSec: 5, fpsActive: 0, fpsBg: 0, muteBg: true, lowPriority: false, perfV3: true, key: 'Ctrl+Q', mode: 'hide', dim: 0.12, autoDimSec: 0, lowGpu: true, muteWhenHidden: true, hidePanel: true, notifyWhenHidden: false }
     , discord: { on: false, url: '' }
   };
 }
@@ -85,6 +86,8 @@ function loadConfig() {
     if (j.discord && typeof j.discord === 'object') d.discord = Object.assign(d.discord, j.discord);
     // v3: uu tien chay THONG SUOT — acc nen / an game / do uu tien deu nhu acc dang xem (nguoi dung van chinh lai duoc trong tab Hieu nang)
     if (j.hide && !j.hide.perfV3) { d.hide.hiddenFps = 30; d.hide.fpsBg = 0; d.hide.lowMode = 'fps'; d.hide.lowPriority = false; d.hide.perfV3 = true; }
+    // Hung Ba 0.9: game cap nhat nhan vat theo tung khung hinh -> gioi han 30 FPS lam game cham + giat (web khong bi). Bo gioi han + tat che do may yeu.
+    if (j.hide && !j.hide.perfHB1) { d.hide.fpsActive = 0; d.hide.fpsBg = 0; d.hide.lowRam = false; d.hide.perfHB1 = true; }
     if (j.towerLog && typeof j.towerLog === 'object') d.towerLog = j.towerLog;
   } catch (e) {}
   ensurePids(d.accounts);

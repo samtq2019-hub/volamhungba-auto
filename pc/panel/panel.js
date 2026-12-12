@@ -128,7 +128,7 @@
   }
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
-  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, ldtSo: 0, knbGiu: 0,
+  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', ldtSo: 0, knbGiu: 0,
     pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90 };
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -276,9 +276,9 @@
     bOnAll.title = 'Bật công tắc auto cho mọi tài khoản (các acc chạy song song)';
     bOnAll.onclick = function () { S.config.accounts.forEach(function (x) { if (!x.cfg) x.cfg = {}; x.cfg.on = true; }); API.saveConfig(S.config).then(function () { renderAll(); toast('Đã bật auto cho ' + S.config.accounts.length + ' acc'); }); };
     var bCopyAll = el('button', 'btn', '📋 Dùng cài đặt acc này cho tất cả acc + bật auto');
-    bCopyAll.title = 'Chép toàn bộ cài đặt auto của acc đang chọn sang mọi acc (giữ nguyên người nhận thư / nhóm của từng acc) rồi bật auto';
+    bCopyAll.title = 'Chép toàn bộ cài đặt auto của acc đang chọn sang mọi acc (giữ nguyên tổ đội, Phúc Duyên, Hồng Bao của từng acc) rồi bật auto';
     bCopyAll.onclick = function () {
-      var src = JSON.parse(JSON.stringify(curCfg())); var keep = ['mailTo', 'partyLeader', 'partyInvite'];
+      var src = JSON.parse(JSON.stringify(curCfg())); var keep = ['mailTo', 'partyRole', 'partyLeader', 'partyInvite', 'ruongPd', 'moHongBao'];
       S.config.accounts.forEach(function (x, k) { if (k === S.sel) { x.cfg.on = true; return; } var old = x.cfg || {}; var n = JSON.parse(JSON.stringify(src)); keep.forEach(function (q) { if (old[q] !== undefined) n[q] = old[q]; else delete n[q]; }); n.on = true; x.cfg = n; });
       API.saveConfig(S.config).then(function () { renderAll(); toast('Đã áp dụng cài đặt + bật auto cho ' + S.config.accounts.length + ' acc'); });
     };
@@ -339,7 +339,15 @@
 
     c = card('Tốn KNB / điểm');
     c.appendChild(grid([mkNum('Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái)', 'ldtSo', '0 = tắt, tối đa 5', 5), mkNum('Luôn giữ lại ít nhất (KNB)', 'knbGiu'),
-      mkCheck('Mở rương Phúc Duyên (Mở hết – mặc định tắt)', 'ruongPd'), mkNum('… khi Điểm Phúc Duyên từ', 'ruongPdMin')]));
+      mkCheck('Tự nhận Phúc Duyên (mở hết rương Phúc Duyên)', 'ruongPd', 'Mặc định tắt – nên bật cho acc chính, tắt cho acc phụ'), mkNum('… khi Điểm Phúc Duyên từ', 'ruongPdMin'),
+      mkCheck('Tự mở Hồng Bao (Tiểu Hồng Bao → vàng, Đại Hồng Bao → KNB)', 'moHongBao', 'Mặc định tắt – nên bật cho acc chính, tắt cho acc phụ')]));
+    p.appendChild(c);
+
+    c = card('👥 Tổ đội (tối đa 4 người, mỗi người thêm +10% kinh nghiệm, tối đa +30%)');
+    c.appendChild(grid([mkSelect('Vai trò của acc này', 'partyRole', [['OFF', 'Tắt'], ['LEADER', 'Chủ tổ đội (tự mời)'], ['MEMBER', 'Thành viên (tự đồng ý)']]),
+      mkText('Chủ tổ đội: tên nhân vật cần mời (cách nhau bằng dấu phẩy, tối đa 3)', 'partyInvite', 'VD: Age Ông Ngoại, Age Bà Ngoại'),
+      mkText('Thành viên: tên nhân vật của chủ tổ đội (chỉ đồng ý lời mời từ người này)', 'partyLeader', 'VD: Age Lạc Lối')]));
+    c.appendChild(el('div', 'hint', 'Chủ tổ đội mời lại mỗi 90 giây cho tới khi đủ người. Auto không tự rời tổ đội đang có.'));
     p.appendChild(c);
 
     c = card('Chuyển Sinh');
@@ -602,11 +610,11 @@
       var w = el('label', 'chk'); var x = el('input'); x.type = 'checkbox'; x.checked = h[key] == null ? def : !!h[key];
       x.onchange = function () { h[key] = x.checked; save('Đã lưu'); }; w.appendChild(x); w.appendChild(el('span', '', esc(label))); return w;
     }
-    card2.appendChild(numSel('Giới hạn khung hình khi đang xem game (FPS) – thấp hơn = nhẹ CPU hơn', 'fpsActive', [[30, '30 FPS (khuyên dùng)'], [20, '20 FPS'], [15, '15 FPS (rất nhẹ)'], [60, '60 FPS'], [0, 'Không giới hạn']]));
+    card2.appendChild(numSel('Giới hạn khung hình khi đang xem game (FPS) – thấp hơn = nhẹ CPU hơn', 'fpsActive', [[0, 'Không giới hạn (khuyên dùng – game mượt như trên web)'], [60, '60 FPS'], [30, '30 FPS (game có thể chậm, giật)'], [20, '20 FPS'], [15, '15 FPS']]));
     card2.appendChild(numSel('Giới hạn FPS các acc KHÔNG đang xem (chạy nền)', 'fpsBg', [[0, 'Mặc định (bằng acc đang xem – chạy thông suốt)'], [20, '20 FPS'], [12, '12 FPS (nhẹ hơn, game nền hơi chậm)'], [6, '6 FPS (nhẹ, game nền chạy chậm)']]));
     card2.appendChild(numSel('Ảnh thu nhỏ "sống" trong Tổng quan (thấy game có chạy không) – chỉ chụp khi đang mở tab Tổng quan', 'thumbSec', [[5, 'Mỗi 5 giây (khuyên dùng)'], [2, 'Mỗi 2 giây (mượt hơn)'], [10, 'Mỗi 10 giây (rất nhẹ)'], [0, 'Tắt']]));
     card2.appendChild(ck2('Xoá hiển thị bản đồ (như bản mobi): không vẽ nền bản đồ → giảm tải CPU/GPU, nhân vật & quái vẫn hiện', 'hideMap', false));
-    card2.appendChild(ck2('Tiết kiệm RAM (cache nhỏ, gộp tiến trình, dọn rác 3 phút/lần) – cần khởi động lại app để áp dụng', 'lowRam', true));
+    card2.appendChild(ck2('Tiết kiệm RAM (cache nhỏ, gộp tiến trình, dọn rác 3 phút/lần – game có thể giật hơn) – cần khởi động lại app để áp dụng', 'lowRam', false));
     card2.appendChild(numSel('Tự tải lại acc không đang xem khi RAM vượt mức (acc tự đăng nhập lại; tối đa 3 giờ/lần)', 'ramLimitMB', [[0, 'Tắt'], [1500, '1500 MB'], [1200, '1200 MB'], [900, '900 MB'], [850, '850 MB (khuyên dùng)']]));
     card2.appendChild(ck2('Tắt tiếng các acc không đang xem', 'muteBg', true));
     card2.appendChild(ck2('Ưu tiên CPU thấp cho game (máy vẫn mượt khi mở nhiều acc)', 'lowPriority', true));

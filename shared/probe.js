@@ -135,10 +135,9 @@
   }
   function tick() {
     var nowIn = inGame();
-    if (nowIn && !wasIn) { var S = g('S'); log('[Vào game] ' + S.name + ' · cấp ' + S.lvl + ' · phái ' + S.fac + ' · bãi ' + S.stage + '/' + S.maxStage); setTimeout(function () { probe('vào game'); lastProbe = Date.now(); }, 4000); }
+    if (nowIn && !wasIn) { var S = g('S'); log('[Vào game] ' + S.name + ' · cấp ' + S.lvl + ' · phái ' + S.fac + ' · bãi ' + S.stage + '/' + S.maxStage); /* dò tự động đã tắt (nặng); bấm "Dò ngay" trong Cài đặt khi cần */ }
     if (!nowIn && wasIn) log('[Thoát game] Mất trạng thái đăng nhập');
     wasIn = nowIn;
-    if (nowIn && Date.now() - lastProbe > 15 * 60e3 && lastProbe) { lastProbe = Date.now(); probe('định kỳ 15 phút'); }
     tele();
   }
   setInterval(tick, 5000);
