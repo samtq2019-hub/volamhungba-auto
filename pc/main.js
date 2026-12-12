@@ -815,7 +815,9 @@ function ramGuard() {
     // 09/12 (giong ban Vo Lam Luoi): game ro bo nho theo gio (400 -> 900+ MB sau ~6 gio). Chi tai lai khi acc da chay >= 2 gio, ngoai khung Boss HK
     // (12:00 / 15:30 / 19:30 / 22:00, truoc 5 phut - sau 40 phut), moi lan quet (3 phut) toi da 1 acc -> cac acc khong tai lai cung luc.
     const vn = new Date(Date.now() + 7 * 3600e3), mi = vn.getUTCHours() * 60 + vn.getUTCMinutes();
-    const bossWin = [720, 930, 1170, 1320].some((b) => mi >= b - 5 && mi < b + 40);
+    const bossWin = (Math.floor(mi / 60) % 3 === 0 && mi % 60 < 35) || (Math.floor(mi / 60) % 3 === 2 && mi % 60 >= 55);   // khung Lửa Trại (00,03,…,21h, 30 phút)
+    const kicked = !!(tele[i] && tele[i].d && tele[i].d.x && tele[i].d.x.kicked);   // acc dang dang nhap noi khac: khong tai lai (se tu dang nhap -> da nguoi kia ra)
+    if (kicked) continue;
     const ranLong = Date.now() - ((games[i] && games[i].loadAt) || 0) >= 2 * 3600e3;
     if (mb > lim && ranLong && !bossWin && Date.now() - (ramReloadAt[i] || 0) > 3 * 3600e3 && i !== activeGame) {
       ramReloadAt[i] = Date.now();

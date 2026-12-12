@@ -128,8 +128,8 @@
   }
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
-  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: true, ruongPdMin: 300, ldtSo: 5, knbGiu: 0,
-    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, autoCs: false, pauseSec: 90 };
+  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, ldtSo: 5, knbGiu: 0,
+    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90 };
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
   var CRAFT_TYPES = [['vukhi', 'Vũ khí'], ['mu', 'Mũ'], ['ao', 'Áo'], ['giay', 'Giày'], ['baotay', 'Bao tay'], ['dailung', 'Đai lưng']];
@@ -319,9 +319,10 @@
     c.appendChild(el('div', 'hint', 'Phần đánh quái, mua thuốc, mặc / bán / sửa đồ, cộng điểm, trả – nhận Dã Tẩu: dùng bảng <b>Trợ Thủ</b> có sẵn của game. Auto này lo lịch hoạt động và chuyển chế độ.'));
     p.appendChild(c);
 
-    c = card('Hoạt động theo giờ (ưu tiên cao nhất)');
-    c.appendChild(grid([mkCheck('🔥 Lửa Trại', 'luaTrai', '00, 03, 06 … 21 giờ, 30 phút: đứng ở Quảng Trường Ba Lăng Huyện nhận kinh nghiệm, hết giờ thì về chế độ chính'),
-      mkCheck('👑 Boss Hoàng Kim', 'bossHk', 'Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh, boss chết thì về chế độ chính')]));
+    c = card('Hoạt động theo giờ (ưu tiên cao nhất, ngắt cả Phó bản / Leo Tháp giữa 2 lượt)');
+    c.appendChild(grid([mkCheck('👑 Boss Hoàng Kim (ưu tiên 1)', 'bossHk', 'Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại Lửa Trại'),
+      mkCheck('🔥 Lửa Trại (ưu tiên 2)', 'luaTrai', '00, 03, 06 … 21 giờ, 30 phút: đứng ở Quảng Trường Ba Lăng Huyện nhận kinh nghiệm, hết giờ thì về việc khác'),
+      mkCheck('🌍 Boss Thế Giới (ưu tiên 3)', 'bossTg', 'Mỗi 30 phút, top 10 sát thương có quà')]));
     p.appendChild(c);
 
     c = card('Hằng ngày');
@@ -331,7 +332,7 @@
 
     c = card('Tốn KNB / điểm');
     c.appendChild(grid([mkNum('Mua Lệnh Bài Dã Tẩu mỗi ngày (100 KNB/cái)', 'ldtSo', 'tối đa 5', 5), mkNum('Luôn giữ lại ít nhất (KNB)', 'knbGiu'),
-      mkCheck('Mở rương Phúc Duyên (Mở hết)', 'ruongPd'), mkNum('… khi Điểm Phúc Duyên từ', 'ruongPdMin')]));
+      mkCheck('Mở rương Phúc Duyên (Mở hết – mặc định tắt)', 'ruongPd'), mkNum('… khi Điểm Phúc Duyên từ', 'ruongPdMin')]));
     p.appendChild(c);
 
     c = card('Chuyển Sinh');
@@ -484,7 +485,9 @@
     if (!x) return '';
     if (x.dead) return badge('bad', '💀 Đã chết');
     if (x.luaTrai) return badge('ok', '🔥 Lửa Trại');
+    if (x.kicked) return badge('bad', '⛔ Acc đăng nhập nơi khác – auto dừng');
     if (x.bossHk) return badge('ok', '👑 Đánh Boss Hoàng Kim');
+    if (x.bossTg) return badge('ok', '🌍 Đánh Boss Thế Giới');
     if (x.act === 'bossTuan') return badge('ok', '🐉 Boss tuần');
     if (x.act === 'tongSu') return badge('ok', '🥋 Tông Sư');
     var st = String(x.stage || '').trim(), fl = x.floor ? ('tầng ' + x.floor) : '';
