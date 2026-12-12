@@ -38,8 +38,8 @@ jobs:
       - name: Tai file exe len
         uses: actions/upload-artifact@v4
         with:
-          name: HoaiNiemPC-exe
-          path: pc/dist/HoaiNiemPC.exe
+          name: VoLamHungBaPC-exe
+          path: pc/dist/VoLamHungBaPC.exe
           if-no-files-found: error
 
       - name: Dang ban moi len Releases (de app PC tu cap nhat)
@@ -48,4 +48,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete pc-latest --cleanup-tag -y --repo "${{ github.repository }}" || true
-          gh release create pc-latest pc/dist/HoaiNiemPC.exe --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false --title "Ban PC moi nhat" --notes "${{ github.run_number }}"
+          gh release create pc-latest pc/dist/VoLamHungBaPC.exe --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest=false --title "Ban PC moi nhat" --notes "${{ github.run_number }}"
