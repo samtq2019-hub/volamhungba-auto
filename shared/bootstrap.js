@@ -28,6 +28,9 @@
     partyRole: 'OFF', partyLeader: '', partyInvite: '',
     uyThac: false, uyThacTu: 23, uyThacDen: 7,
     dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true,   // Dã Tẩu: đổi nhiệm vụ 'Nộp … lượng' đắt hơn dtGoldMax vạn (ưu tiên 1 Lệnh Bài, hết thì 10 vạn; luôn giữ chuỗi)   // tự Ủy Thác từ giờ uyThacTu tới giờ uyThacDen (giờ VN, tối đa 12 giờ/ngày theo luật game); hết giờ tự vào lại game nhận thưởng   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
+    farmMap: -2,                            // bãi Luyện Công: -2 = giữ bãi đang chọn trong game, -1 = theo cấp (bãi tốt nhất), 0..21 = bãi cố định (ZONES của game)
+    thapTu: 0,                              // Luyện công tới giờ này (giờ VN) rồi Leo Tháp tới khi gục; 0 = tắt
+    chongKet: true,                         // chống kẹt: đứng ở bãi lâu không hạ được quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
   };
   var cfg = {};
@@ -70,10 +73,64 @@
     var sw = $('#modeSw'); if (!sw) return false;
     sw.click(); await sl(500);
     var b = $('#mswMenu [data-msw="' + m + '"]'); if (!b) { sw.click(); return false; }
-    b.click(); await sl(1500);
+    b.click(); await sl(1500); A.lastSetMode = m;
     log('[Chế độ] ' + from + ' → ' + m + (why ? ' (' + why + ')' : ''));
     return S().mode === m;
   }
+  // ---------- bãi Luyện Công (bảng "Bản đồ luyện công" của game: #u20zb → #u20zl .zrow[data-z]) ----------
+  function zoneNow() { var s = S(), zi = g('zoneIdx'), ST = g('STAGES'); return s && typeof zi === 'function' ? zi(Math.min(s.stage | 0 || 1, ST || 1e9)) : -1; }
+  function zoneOk(i) { var f = g('zoneOpen'); return typeof f === 'function' && !!f(i); }
+  function zoneName(i) { var Z = g('ZONES'); return Z && Z[i] ? Z[i].n : 'bãi ' + i; }
+  function bestZone() { var f = g('bestZoneIdx'); return typeof f === 'function' ? f() : -1; }
+  function farmTarget() {
+    var m = parseInt(cfg.farmMap, 10); if (isNaN(m)) m = -2;
+    if (m === -2) return zoneNow();
+    if (m >= 0) { if (zoneOk(m)) return m; if (A.fmWarn !== m) { A.fmWarn = m; log('[Luyện công] Chưa đủ cấp vào ' + zoneName(m) + ' → tạm luyện ở ' + zoneName(bestZone()) + ' (bãi tốt nhất theo cấp)'); } }
+    return bestZone();
+  }
+  async function zoneList(open) {
+    var zb = $('#u20zb'), zl = $('#u20zl'); if (!zb || !zl) return false;
+    var isOpen = !zl.classList.contains('hidden');
+    if (isOpen !== open) { zb.click(); await sl(open ? 600 : 300); }
+    return true;
+  }
+  async function setAutoMap(on) {
+    var s = S(); if (!s || (s.autoMap !== false) === on) return;
+    if (!(await zoneList(true))) return;
+    var c = $('#u20za'); if (c && c.checked !== on) { c.click(); await sl(300); }
+    await zoneList(false);
+  }
+  // bấm 1 dòng bãi như người chơi (game: rời thành nếu đang ở thành, đổi chế độ Nhiệm Vụ/Phó Bản → Luyện Công, tắt Tự đổi bãi)
+  async function pickZone(i, keepAuto) {
+    var s = S(), am = s && s.autoMap !== false;
+    if (!(await zoneList(true))) return false;
+    var row = $('#u20zl .zrow[data-z="' + i + '"]');
+    if (!row || row.disabled) { await zoneList(false); return false; }
+    row.click(); await sl(1500);
+    if (keepAuto && am) await setAutoMap(true);
+    return true;
+  }
+  async function goFarm(why) {
+    var R = g('R'); if (!S() || (R && (R.dg || R.tower || R.tower2))) return false;
+    await setMode('farm', why);
+    R = g('R'); var t = farmTarget(), cur = zoneNow(), town = !!(R && R.town), m = parseInt(cfg.farmMap, 10);
+    if (t >= 0 && (town || cur !== t)) {
+      if (await pickZone(t, m === -2)) log('[Luyện công] ' + (town ? 'Rời thành → ' : '') + 'tới bãi ' + zoneName(t) + (why ? ' (' + why + ')' : ''));
+      else log('[Luyện công] Không bấm được bãi ' + zoneName(t) + ' trong bảng Bản đồ luyện công');
+    }
+    if (m === -1) await setAutoMap(true); else if (m >= 0) await setAutoMap(false);
+    A.farmT = Date.now(); return true;
+  }
+  function thapWant() {
+    var s = S(), h = cfg.thapTu | 0, TL = g('TOWER_LV') || 10;
+    return h > 0 && vn().getUTCHours() >= h && !done('thap') && s && (s.lvl | 0) >= TL;
+  }
+  async function goMain(why) {
+    if (thapWant()) { A.thapRun = true; return setMode('tower', 'tới giờ Leo Tháp'); }
+    if (cfg.main === 'farm') return goFarm(why);
+    return setMode(cfg.main, why);
+  }
+
   function bodyBtns(re) { return Array.prototype.filter.call(document.querySelectorAll('#mBody button'), function (x) { return vis(x) && !x.disabled && !x.closest('#actTabs') && re.test(txt(x)); }); }
   function toastTxt() { return Array.prototype.map.call(document.querySelectorAll('.toast,#toast,[class*=toast]'), txt).filter(Boolean).join(' · ').slice(0, 160); }
 
@@ -195,7 +252,8 @@
   async function endAct(why) {
     var k = A.act; A.act = ''; A.actKey = '';
     log('[Auto] Xong ' + k + (why ? ' (' + why + ')' : '') + ' → về chế độ chính');
-    await setMode(cfg.main, 'về chế độ chính');
+    A.stT = Date.now(); A.stStep = 0;
+    await goMain('về chế độ chính');
   }
 
   // Phó bản: chế độ "Phó Bản" của game tự vào phó bản cao nhất còn lượt, đi hết rồi về Luyện Công
@@ -383,7 +441,7 @@
     try { postSt(); } catch (e) {}
     if (A.busy) return; A.busy = true;
     try {
-      if (vis($('#vliKickOverlay'))) {
+      if (vis($('#vliKickOverlay')) || (g('NET') || {}).kicked) {
         if (!A.kicked) { A.kicked = Date.now(); A.act = ''; log('[Auto] Tài khoản vừa đăng nhập ở nơi khác – auto dừng, không tự đăng nhập lại'); alertU('Bị đăng nhập nơi khác', 'Acc đã đăng nhập ở thiết bị khác, auto tạm dừng. Bấm Tải lại trong game để chơi tiếp ở đây.'); }
         try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify({ x: { kicked: true }, actionStatus: 'Bị đăng nhập ở nơi khác' })); } catch (e) {}
         return;
@@ -487,11 +545,59 @@
       if (cfg.pb && !done('pb') && pbLeft() > 0 && s.mode !== 'tower') {
         await setMode('dg', 'đi phó bản'); startAct('pb'); log('[Phó bản] Bắt đầu – còn ' + pbLeft() + ' lượt'); return;
       }
-      // 7) chế độ chính (chỉ đặt lúc mới bật auto; sau đó để game tự chuyển, vd Nhiệm Vụ xong thì về Luyện Công)
-      if (!A.lastMainSet) { A.lastMainSet = now; await setMode(cfg.main, 'chế độ chính'); }
+      // 7) Leo Tháp theo giờ (Luyện công tới giờ thapTu rồi Leo Tháp tới khi gục)
+      if (A.thapRun && s.mode !== 'tower' && A.lastSetMode === 'tower' && !inDg) {
+        A.thapRun = false; setDone('thap'); log('[Tháp] Đã gục ở Tháp (kỷ lục tầng ' + ((s.rw && s.rw.stat && s.rw.stat.towerBest) | 0) + ') → về luyện công');
+        await goFarm('xong Leo Tháp'); return;
+      }
+      if (thapWant() && s.mode !== 'tower') { A.thapRun = true; log('[Tháp] Tới ' + (cfg.thapTu | 0) + 'h → Leo Tháp'); await setMode('tower', 'tới giờ Leo Tháp'); return; }
+      // 8) chế độ chính (đặt lúc mới bật auto; sau đó để game tự chuyển, vd Nhiệm Vụ xong thì về Luyện Công)
+      if (!A.lastMainSet) { A.lastMainSet = now; await goMain('chế độ chính'); return; }
+      // 9) đang Luyện Công mà đứng ở thành (sau Lửa Trại…) / sai bãi → về bãi
+      var R2 = g('R');
+      if (s.mode === 'farm' && !ltOn && now - (A.farmT || 0) > 60e3 && R2 && !R2.dg && (R2.town || (parseInt(cfg.farmMap, 10) !== -2 && farmTarget() >= 0 && zoneNow() !== farmTarget()))) {
+        A.farmT = now; await goFarm(R2.town ? 'đang đứng ở thành' : 'về bãi đã chọn'); return;
+      }
+      // 10) chống kẹt: Luyện Công mà lâu không hạ được quái
+      if (await stuckFix(s, R2, now)) return;
       st('Đang ' + ({ quest: 'làm Nhiệm Vụ', farm: 'luyện công', dg: 'đi phó bản', tower: 'leo tháp' }[s.mode] || s.mode));
     } catch (e) { log('[Auto] Lỗi: ' + (e && e.message || e)); }
     finally { A.busy = false; }
+  }
+
+  // ---------- chống kẹt ở bãi ----------
+  async function stuckFix(s, R, now) {
+    var k = s.totalKills | 0;
+    var farming = cfg.chongKet && s.mode === 'farm' && !A.act && R && !R.town && !R.dg && !R.tower && !R.tower2 && !(R.deadT > 0);
+    if (!farming || k !== A.stK || !A.stT) { A.stK = k; A.stT = now; A.stStep = 0; return false; }
+    var idle = now - A.stT;
+    if (A.stStep === 0 && idle > 120e3) {
+      A.stStep = 1; A.stT = now;
+      if (s.ctrl !== 'auto' && typeof g('setCtrl') === 'function') { g('setCtrl')('auto'); log('[Chống kẹt] 2 phút không hạ được quái – nhân vật đang điều khiển tay → bật lại Tự đánh'); return true; }
+      return await stuckHop('2 phút không hạ được quái');
+    }
+    if (A.stStep === 1 && idle > 120e3) { A.stStep = 2; A.stT = now; return await stuckHop('vẫn không hạ được quái'); }
+    if (A.stStep === 2 && idle > 180e3) {
+      A.stStep = 3; A.stT = now;
+      var last = 0; try { last = +sessionStorage.getItem('vlhb_stuckReload') || 0; } catch (e) {}
+      if (now - last > 30 * 60e3) {
+        try { sessionStorage.setItem('vlhb_stuckReload', String(now)); } catch (e) {}
+        log('[Chống kẹt] Đổi bãi vẫn đứng (game có thể bị đơ / lag mạng) → tải lại trang'); alertU('Chống kẹt', 'Nhân vật đứng yên lâu ở bãi, auto đã tải lại trang game.');
+        setTimeout(function () { try { location.reload(); } catch (e) {} }, 1500); return true;
+      }
+      log('[Chống kẹt] Vẫn đứng yên nhưng vừa tải lại trong 30 phút → chờ'); 
+    }
+    return false;
+  }
+  async function stuckHop(why) {
+    var cur = zoneNow(); if (cur < 0) return false;
+    var other = zoneOk(cur - 1) ? cur - 1 : zoneOk(cur + 1) ? cur + 1 : -1;
+    if (other < 0) return false;
+    log('[Chống kẹt] ' + why + ' ở ' + zoneName(cur) + ' → sang ' + zoneName(other) + ' rồi quay lại');
+    if (!(await pickZone(other, true))) return false;
+    await sl(3000);
+    await pickZone(cur, true); A.farmT = Date.now();
+    return true;
   }
 
   // ---------- số liệu cho bảng Tổng quan ----------
@@ -503,6 +609,8 @@
     var x = { ten: s.name, phai: s.fac, lvl: s.lvl, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, mode: s.mode, act: A.act, gold: s.gold, knb: s.knb,
       dtToday: dtF ? dt.today | 0 : 0, dtMax: 40 + (dtF ? dt.extra | 0 : 0), ldt: (s.mats && s.mats.misc && s.mats.misc.ldt) | 0,
       pbCon: pbLeft(), towerBest: s.rw && s.rw.stat && s.rw.stat.towerBest, luaTrai: A.act === 'luaTrai', bossHk: A.act === 'bossHk', bossTg: A.act === 'bossTg',
+      bai: (R && R.town) ? 'Thành' : (R && (R.tower || R.tower2)) ? 'Tháp' : (R && R.dg) ? 'Phó bản' : zoneName(zoneNow()), zi: zoneNow(), kills: s.totalKills | 0,
+      gbNext: (s.gbState && s.gbState.active && s.gbState.active.hp > 0) ? 0 : ((s.gbState && s.gbState.nextT) || -1),
       party: partyInfo(), lk: done('lk'), dd: done('dd'), ts: done('ts'), bt: done('bt'), csNeed: csNeed(((s.rw && s.rw.stat && s.rw.stat.reborn) | 0) + 1) };
     var gb = s.gbState && s.gbState.active;
     var d = { x: x, actionStatus: A.status, online: !!(N && N.wsConnected), life: R && Math.round(R.life),

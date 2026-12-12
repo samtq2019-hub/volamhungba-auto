@@ -100,6 +100,8 @@ fun AutoConfigDialog(
     var ruongPdMinText by remember(tabIndex) { mutableStateOf(currentConfig.ruongPdMin.toString()) }
     var pauseSecText by remember(tabIndex) { mutableStateOf(currentConfig.pauseSec.toString()) }
     var uyThacTuText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacTu.toString()) }
+    var thapTuText by remember(tabIndex) { mutableStateOf(currentConfig.thapTu.toString()) }
+    var baiOpen by remember(tabIndex) { mutableStateOf(false) }
     var uyThacDenText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacDen.toString()) }
     var dtGoldMaxText by remember(tabIndex) { mutableStateOf(currentConfig.dtGoldMax.toString()) }
     var statusNotice by remember(tabIndex) { mutableStateOf<String?>(null) }
@@ -127,6 +129,7 @@ fun AutoConfigDialog(
         ruongPdMin = parseClamped(ruongPdMinText, 1_000_000),
         pauseSec = parseClamped(pauseSecText, 600),
         uyThacTu = parseClamped(uyThacTuText, 23),
+        thapTu = parseClamped(thapTuText, 23),
         uyThacDen = parseClamped(uyThacDenText, 23),
         dtGoldMax = parseClamped(dtGoldMaxText, 100_000)
     )
@@ -282,6 +285,18 @@ fun AutoConfigDialog(
                             }
                         }
                         Text("Đánh quái, thuốc, mặc/bán/sửa đồ, cộng điểm, Dã Tẩu: dùng bảng Trợ Thủ của game.", color = Color(0xFF94A3B8), fontSize = 9.sp, modifier = Modifier.padding(top = 4.dp))
+                        Box(modifier = Modifier.padding(top = 6.dp)) {
+                            val baiLabel = when (draft.hbBai) { -2 -> "Giữ bãi đang chọn trong game"; -1 -> "Theo cấp (bãi tốt nhất)"; else -> HB_ZONES.getOrElse(draft.hbBai) { "Bãi ${draft.hbBai}" } }
+                            Text("🗺 Bãi Luyện Công: $baiLabel ▾", color = Color(0xFF6EE7B7), fontSize = 11.sp, modifier = Modifier.clickable { baiOpen = true }.padding(vertical = 4.dp).testTag("hb_bai"))
+                            DropdownMenu(expanded = baiOpen, onDismissRequest = { baiOpen = false }, modifier = Modifier.background(Color(0xF00A110E)).heightIn(max = 320.dp)) {
+                                (listOf(-2 to "Giữ bãi đang chọn trong game", -1 to "Theo cấp (bãi tốt nhất)") + HB_ZONES.mapIndexed { i, n -> i to n }).forEach { (k, n) ->
+                                    DropdownMenuItem(text = { Text(if (draft.hbBai == k) "✓ $n" else n, color = if (draft.hbBai == k) Color(0xFF6EE7B7) else Color.White, fontSize = 11.sp) }, onClick = { baiOpen = false; draft = draft.copy(hbBai = k) })
+                                }
+                            }
+                        }
+                        Text("Xong Lửa Trại / Boss / Phó bản… auto đưa nhân vật về đúng bãi này. Bãi chưa đủ cấp thì tạm ở bãi tốt nhất.", color = Color(0xFF94A3B8), fontSize = 9.sp)
+                        AutoNumberRow("Luyện công tới giờ rồi Leo Tháp (0 = tắt)", thapTuText, "giờ", 23, "hb_thapTu") { thapTuText = it }
+                        AutoCheckRow("🧲 Chống kẹt: 2 phút không hạ được quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang", draft.chongKet, "hb_chongKet") { draft = draft.copy(chongKet = it) }
                     }
                     HbSection("Theo giờ – ưu tiên cao nhất") {
                         AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 1) – tự dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
@@ -1114,6 +1129,8 @@ private fun parseClamped(text: String, max: Int): Int {
     return if (v < 0) 0 else if (v > max) max else v
 }
 
+
+private val HB_ZONES = listOf("Dược Vương Cốc (1–10)", "Hoa Sơn (10–20)", "Kiếm Các Tây Bắc (20–30)", "Thục Cương sơn (30–40)", "Thanh Thành sơn (40–50)", "Thiên Tâm động (50–60)", "Hoành Sơn Phái (60–70)", "Lâm Du Quan (70–80)", "Chân núi Trường Bạch (80–90)", "Sa Mạc 1 (90–100)", "Sa Mạc 2 (100–110)", "Tiến Cúc động (110–120)", "Khoả Lang động (120–130)", "Sa Mạc 3 (130–140)", "Trường Bạch sơn Nam (140–150)", "Trường Bạch sơn Bắc (150–160)", "Phong Lăng độ (160–170)", "Mạc Cao Quật (170–180)", "Băng Hà động (180–190)", "Dương Trung động (190–200)", "Map Train Cấp 200 (200–250)", "Map Train Cấp 300 (250–300)")
 
 @Composable
 private fun HbSection(title: String, content: @Composable () -> Unit) {

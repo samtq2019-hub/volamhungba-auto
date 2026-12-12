@@ -142,6 +142,9 @@ data class AutoConfig(
     val linhKhi: Boolean = true,
     val ruongPd: Boolean = false,
     val moHongBao: Boolean = false,
+    val hbBai: Int = -2,            // Hùng Bá: bãi Luyện Công (-2 giữ bãi game, -1 theo cấp, 0..21)
+    val thapTu: Int = 0,
+    val chongKet: Boolean = true,
     val uyThac: Boolean = false,
     val uyThacTu: Int = 23,
     val uyThacDen: Int = 7,
@@ -180,7 +183,9 @@ data class AutoConfig(
         o.put("pb", pb)
         o.put("afterDailyEnabled", afterDailyEnabled)
         o.put("afterDailyFarm", afterDailyFarm)
-        o.put("farmMap", farmMap)
+        o.put("farmMap", hbBai.coerceIn(-2, 21))
+        o.put("thapTu", thapTu.coerceIn(0, 23))
+        o.put("chongKet", chongKet)
         o.put("thap", thap)
         o.put("thapAfterMode", normalizeThapAfterMode(thapAfterMode))
         o.put("thapNeDon", thapNeDon)
@@ -620,6 +625,9 @@ data class AutoConfig(
                 linhKhi = o.optBoolean("linhKhi", DEF.linhKhi),
                 ruongPd = o.optBoolean("ruongPd", DEF.ruongPd),
                 moHongBao = o.optBoolean("moHongBao", DEF.moHongBao),
+                hbBai = o.optInt("farmMap", DEF.hbBai).coerceIn(-2, 21),
+                thapTu = o.optInt("thapTu", DEF.thapTu).coerceIn(0, 23),
+                chongKet = o.optBoolean("chongKet", DEF.chongKet),
                 uyThac = o.optBoolean("uyThac", DEF.uyThac),
                 uyThacTu = o.optInt("uyThacTu", DEF.uyThacTu).coerceIn(0, 23),
                 uyThacDen = o.optInt("uyThacDen", DEF.uyThacDen).coerceIn(0, 23),
