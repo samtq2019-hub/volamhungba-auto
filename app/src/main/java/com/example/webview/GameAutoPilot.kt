@@ -146,6 +146,8 @@ data class AutoConfig(
     val thapTu: Int = 0,
     val chongKet: Boolean = true,
     val bossNoRide: Boolean = true,
+    val hkBo: Boolean = true,
+    val hkMaxPhut: Int = 0,
     val uyThac: Boolean = false,
     val uyThacTu: Int = 23,
     val uyThacDen: Int = 7,
@@ -188,6 +190,8 @@ data class AutoConfig(
         o.put("thapTu", thapTu.coerceIn(0, 23))
         o.put("chongKet", chongKet)
         o.put("bossNoRide", bossNoRide)
+        o.put("hkBo", hkBo)
+        o.put("hkMaxPhut", hkMaxPhut.coerceIn(0, 25))
         o.put("thap", thap)
         o.put("thapAfterMode", normalizeThapAfterMode(thapAfterMode))
         o.put("thapNeDon", thapNeDon)
@@ -631,6 +635,8 @@ data class AutoConfig(
                 thapTu = o.optInt("thapTu", DEF.thapTu).coerceIn(0, 23),
                 chongKet = o.optBoolean("chongKet", DEF.chongKet),
                 bossNoRide = o.optBoolean("bossNoRide", DEF.bossNoRide),
+                hkBo = o.optBoolean("hkBo", DEF.hkBo),
+                hkMaxPhut = o.optInt("hkMaxPhut", DEF.hkMaxPhut).coerceIn(0, 25),
                 uyThac = o.optBoolean("uyThac", DEF.uyThac),
                 uyThacTu = o.optInt("uyThacTu", DEF.uyThacTu).coerceIn(0, 23),
                 uyThacDen = o.optInt("uyThacDen", DEF.uyThacDen).coerceIn(0, 23),

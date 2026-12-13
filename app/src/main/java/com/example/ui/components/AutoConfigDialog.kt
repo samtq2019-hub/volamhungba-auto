@@ -101,6 +101,7 @@ fun AutoConfigDialog(
     var pauseSecText by remember(tabIndex) { mutableStateOf(currentConfig.pauseSec.toString()) }
     var uyThacTuText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacTu.toString()) }
     var thapTuText by remember(tabIndex) { mutableStateOf(currentConfig.thapTu.toString()) }
+    var hkMaxText by remember(tabIndex) { mutableStateOf(currentConfig.hkMaxPhut.toString()) }
     var baiOpen by remember(tabIndex) { mutableStateOf(false) }
     var uyThacDenText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacDen.toString()) }
     var dtGoldMaxText by remember(tabIndex) { mutableStateOf(currentConfig.dtGoldMax.toString()) }
@@ -130,6 +131,7 @@ fun AutoConfigDialog(
         pauseSec = parseClamped(pauseSecText, 600),
         uyThacTu = parseClamped(uyThacTuText, 23),
         thapTu = parseClamped(thapTuText, 23),
+        hkMaxPhut = parseClamped(hkMaxText, 25),
         uyThacDen = parseClamped(uyThacDenText, 23),
         dtGoldMax = parseClamped(dtGoldMaxText, 100_000)
     )
@@ -298,6 +300,8 @@ fun AutoConfigDialog(
                         AutoNumberRow("Luyện công tới giờ rồi Leo Tháp (0 = tắt)", thapTuText, "giờ", 23, "hb_thapTu") { thapTuText = it }
                         AutoCheckRow("🧲 Chống kẹt: đứng yên 45 giây không có quái gần / 2 phút không hạ quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang", draft.chongKet, "hb_chongKet") { draft = draft.copy(chongKet = it) }
                         AutoCheckRow("🐎 Tắt Tự lên ngựa khi đánh Boss (đỡ lên/xuống ngựa liên tục, trễ chiêu)", draft.bossNoRide, "hb_bossNoRide") { draft = draft.copy(bossNoRide = it) }
+                        AutoCheckRow("⏱ Tự bỏ Boss HK khi đánh không kịp hạ trước khi boss biến mất (25 phút)", draft.hkBo, "hb_hkBo") { draft = draft.copy(hkBo = it) }
+                        AutoNumberRow("Đánh Boss HK tối đa (0 = không giới hạn)", hkMaxText, "phút", 25, "hb_hkMax") { hkMaxText = it }
                     }
                     HbSection("Theo giờ – ưu tiên cao nhất") {
                         AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 1) – tự dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }

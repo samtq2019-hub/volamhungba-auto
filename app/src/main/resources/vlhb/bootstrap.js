@@ -31,7 +31,9 @@
     farmMap: -2,                            // bãi Luyện Công: -2 = giữ bãi đang chọn trong game, -1 = theo cấp (bãi tốt nhất), 0..21 = bãi cố định (ZONES của game)
     thapTu: 0,                              // Luyện công tới giờ này (giờ VN) rồi Leo Tháp tới khi gục; 0 = tắt
     chongKet: true,
-    bossNoRide: true,                       // tạm tắt "Tự lên ngựa khi di chuyển" của game lúc đánh Boss HK / Boss TG / Boss tuần / Tông Sư                         // chống kẹt: đứng ở bãi lâu không hạ được quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang
+    bossNoRide: true,
+    hkBo: true,                             // Boss HK đánh không kịp hạ trước khi boss biến mất (25 phút) → bỏ, về luyện công
+    hkMaxPhut: 0,                           // đánh Boss HK tối đa N phút (0 = không giới hạn)                       // tạm tắt "Tự lên ngựa khi di chuyển" của game lúc đánh Boss HK / Boss TG / Boss tuần / Tông Sư                         // chống kẹt: đứng ở bãi lâu không hạ được quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
   };
   var cfg = {};
@@ -554,7 +556,11 @@
           if (!gbA) { A.hkKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; log('[Boss HK] Boss đã bị hạ → quay lại Lửa Trại'); } else { await endAct('Boss Hoàng Kim đã bị hạ / hết giờ'); return; } }
           else {
             var H = g('H'); if (H && Math.hypot(H.x - gbA.x, H.y - gbA.y) > 900 && now - A.actT > 30e3 && !userBusy()) { A.actT = now; await openAct('Boss Hoàng Kim'); var tb = $('#bGbTele'); if (tb) tb.click(); await sl(1200); await closeModal(); }
-            st('Đang đánh Boss Hoàng Kim ' + gbA.name + ' (' + Math.round(100 * gbA.hp / gbA.max) + '%)'); return;
+            var hkWhy = hkGiveUp(gbA, now);
+            if (hkWhy) {
+              A.hkKey = A.actKey; log('[Boss HK] ' + hkWhy + ' → bỏ boss, về luyện công');
+              if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('bỏ Boss Hoàng Kim (đánh không kịp)'); return; }
+            } else { st('Đang đánh Boss Hoàng Kim ' + gbA.name + ' (' + Math.round(100 * gbA.hp / gbA.max) + '%)'); return; }
           }
         } else if (A.act === 'bossTg') {
           var Rb = g('R');
@@ -656,6 +662,36 @@
     A.downT = now; A.downZone = lower; A.downUntil = now + 30 * 60e3;
     log('[Luyện công] Bị hạ gục ' + deathsIn(90e3) + ' lần liên tiếp ở ' + zoneName(cur) + ' (game đã dừng tự quay lại bãi) → xuống ' + zoneName(lower) + ' 30 phút');
     return true;
+  }
+
+  // ---------- Boss HK: tự bỏ khi đánh không kịp (boss riêng của nhân vật, 25 phút, hết giờ chưa hạ = không thưởng) ----------
+  function hkGiveUp(b, now) {
+    if (cfg.hkBo === false) return '';
+    var key = A.actKey || ('hk' + (b.spawnTime || b.name));
+    if (!A.hkS || A.hkS.key !== key) A.hkS = { key: key, t0: now, smp: [], zeroT: 0 };
+    var H = A.hkS, pct = b.max > 0 ? b.hp / b.max : 1;
+    H.smp.push({ t: now, p: pct }); while (H.smp.length > 2 && now - H.smp[0].t > 150e3) H.smp.shift();
+    var mins = Math.round((now - H.t0) / 60e3);
+    var maxM = cfg.hkMaxPhut | 0;
+    if (maxM > 0 && now - H.t0 > maxM * 60e3) return b.name + ' còn ' + Math.round(pct * 100) + '% sau ' + mins + ' phút (giới hạn ' + maxM + ' phút)';
+    if (now - H.t0 < 120e3) return '';                                      // đo 2 phút đầu
+    if (now - (H.lastJudge || 0) < 60e3) return '';                          // tính lại mỗi phút
+    H.lastJudge = now;
+    var o = H.smp[0], dt = now - o.t, d = o.p - pct;
+    var dur = (g('GOLD_BOSS_DURATION') || 1500) * 1000;
+    var expT = b.expireT || (b.spawnTime ? b.spawnTime + dur : 0), left = expT ? expT - now : 0;
+    if (b.invulT > 0) return '';                                             // đang pha bất tử: không tính
+    if (dt < 60e3) return '';
+    if (d <= 0.001) {                                                       // không trừ được máu (hoặc boss hồi máu)
+      if (!H.zeroT) H.zeroT = now;
+      return now - H.zeroT > 180e3 ? b.name + ' còn ' + Math.round(pct * 100) + '%, 3 phút không trừ được máu' : '';
+    }
+    H.zeroT = 0;
+    var rate = d / dt;                                                      // phần máu / ms
+    var extra = (!b.invul50Done && pct > 0.5 ? 0.12 : 0) + (!b.invul20Done && pct > 0.2 ? 0.12 : 0);   // pha bất tử + hồi máu ở 50% / 20%
+    var need = (pct + extra) / rate + (extra > 0.13 ? 60e3 : extra > 0 ? 30e3 : 0);
+    if (left > 0 && need > left) return b.name + ' còn ' + Math.round(pct * 100) + '%, cần ~' + Math.ceil(need / 60e3) + ' phút nữa mới hạ được nhưng boss chỉ còn ' + Math.max(0, Math.floor(left / 60e3)) + ' phút';
+    return '';
   }
 
   // ---------- chống kẹt ở bãi ----------
