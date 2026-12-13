@@ -298,8 +298,16 @@
   async function ttSet(id, on) {
     var c = $(id), opened = false;
     if (!c) { var b = $('#u20tt'); if (!b) return false; b.click(); await sl(700); opened = true; c = $(id); }
-    if (!c) { if (opened) { var b0 = $('#u20tt'); if (b0) { b0.click(); await sl(300); } } return false; }
+    var tabs = [], back = null;
+    if (!c || !vis(c)) {                                   // Trợ Thủ chia tab (Cơ bản / Kỹ năng / Nhặt đồ / Khác): tìm tab chứa ô này
+      var box = $('#t-more');
+      tabs = box ? Array.prototype.filter.call(box.querySelectorAll('*'), function (x) { return !x.children.length && !x.id && /^(Cơ bản|Kỹ năng|Nhặt đồ|Khác)$/.test(txt(x)); }) : [];
+      back = tabs.filter(function (x) { return /\bon\b/.test(x.className); })[0] || tabs[0];
+      for (var i = 0; i < tabs.length && !(c && vis(c)); i++) { tabs[i].click(); await sl(350); c = $(id); }
+    }
+    if (!c) { if (back) { back.click(); await sl(200); } if (opened) { var b0 = $('#u20tt'); if (b0) { b0.click(); await sl(300); } } return false; }
     if (c.checked !== on) { c.click(); await sl(200); }
+    if (back) { back.click(); await sl(200); }
     if (opened) { var b2 = $('#u20tt'); if (b2) { b2.click(); await sl(300); } }
     return c.checked === on;
   }
