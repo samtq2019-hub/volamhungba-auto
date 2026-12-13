@@ -556,7 +556,7 @@
         if (A.act === 'bossHk') {
           if (!gbA) { A.hkKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; log('[Boss HK] Boss đã bị hạ → quay lại Lửa Trại'); } else { await endAct('Boss Hoàng Kim đã bị hạ / hết giờ'); return; } }
           else {
-            var H = g('H'); if (H && Math.hypot(H.x - gbA.x, H.y - gbA.y) > 900 && now - A.actT > 30e3 && !userBusy()) { A.actT = now; var Rh = g('R'); log('[Boss HK] ' + (Rh && Rh.town && deathsIn(120e3) ? 'Bị hạ về thành' : 'Đang ở xa boss') + ' → dịch chuyển lại tới ' + gbA.name); await openAct('Boss Hoàng Kim'); var tb = $('#bGbTele'); if (tb) tb.click(); await sl(1200); await closeModal(); }
+            var H = g('H'); if (H && Math.hypot(H.x - gbA.x, H.y - gbA.y) > 900 && now - A.actT > 10e3 && !userBusy()) { A.actT = now; var Rh = g('R'); log('[Boss HK] ' + (Rh && Rh.town && deathsIn(120e3) ? 'Bị hạ về thành' : 'Đang ở xa boss') + ' → dịch chuyển lại tới ' + gbA.name); await openAct('Boss Hoàng Kim'); var tb = $('#bGbTele'); if (tb) tb.click(); await sl(1200); await closeModal(); }
             var hkWhy = hkGiveUp(gbA, now);
             if (hkWhy) {
               A.hkKey = A.actKey; log('[Boss HK] ' + hkWhy + ' → bỏ boss, về luyện công');
@@ -568,7 +568,7 @@
           if (tgA && Rb && Rb.town && now - A.actT > 20e3 && deathsIn(120e3) >= 2) {
             A.tgKey = A.actKey; A.tgDie = A.actKey; log('[Boss TG] Bị hạ gục liên tục ở ' + (tgA.zoneName || 'bãi boss') + ' – boss quá mạnh, bỏ qua lượt này');
             if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('bỏ Boss Thế Giới'); return; }
-          } else if (tgA && Rb && Rb.town && now - A.actT > 20e3 && now - (A.tgTpT || 0) > 25e3 && !userBusy()) {
+          } else if (tgA && Rb && Rb.town && now - A.actT > 8e3 && now - (A.tgTpT || 0) > 12e3 && !userBusy()) {
             A.tgTpT = now; log('[Boss TG] Bị hạ về thành → quay lại đánh ' + (tgA.name || 'Boss Thế Giới'));
             if (await openAct('Boss Thế Giới')) { var tp = $('#wb16Tp'); if (vis(tp) && !tp.disabled) { tp.click(); await sl(1500); } }
             await closeModal(); return;
@@ -583,7 +583,7 @@
         } else if (A.act === 'pb') {
           var Rp = g('R');
           if (inDg) A.pbIdleT = 0; else if (!A.pbIdleT) A.pbIdleT = now;
-          if (pbLeft() <= 0 || s.mode !== 'dg' || (!inDg && Rp && Rp.town && now - A.pbIdleT > 45e3)) {
+          if (pbLeft() <= 0 || s.mode !== 'dg' || (!inDg && Rp && Rp.town && now - A.pbIdleT > 15e3)) {
             var sk = Object.keys((Rp && Rp.dgSkip) || {});
             setDone('pb'); A.pbIdleT = 0;
             await endAct(sk.length ? 'các Phó bản còn lại đánh thua (' + sk.join(', ') + ') – không mất lượt, dừng Phó bản hôm nay' : 'hết lượt phó bản'); return;
@@ -649,7 +649,9 @@
       // 9) đang Luyện Công mà đứng ở thành (sau Lửa Trại…) / sai bãi → về bãi
       var R2 = g('R');
       if (s.mode === 'farm' && deathGuard(now)) { A.farmT = now; await goFarm('bị hạ gục liên tục'); return; }
-      if (s.mode === 'farm' && !ltOn && now - (A.farmT || 0) > 60e3 && R2 && !R2.dg && (R2.town || ((parseInt(cfg.farmMap, 10) !== -2 || A.downUntil > now || A.downFrom >= 0 || (zoneNow() >= 0 && !zoneOk(zoneNow()))) && farmTarget() >= 0 && zoneNow() !== farmTarget()))) {
+      if (R2 && R2.town) { if (!A.townT) A.townT = now; } else A.townT = 0;
+      var townStuck = R2 && R2.town && !R2.autoReturnField && now - A.townT > 5e3;   // game tự quay lại bãi sau 3 s; quá 5 s vẫn ở thành mới ra tay
+      if (s.mode === 'farm' && !ltOn && now - (A.farmT || 0) > 12e3 && R2 && !R2.dg && (townStuck || ((parseInt(cfg.farmMap, 10) !== -2 || A.downUntil > now || A.downFrom >= 0 || (zoneNow() >= 0 && !zoneOk(zoneNow()))) && farmTarget() >= 0 && zoneNow() !== farmTarget()))) {
         A.farmT = now; await goFarm(R2.town ? 'đang đứng ở thành' : 'về bãi đã chọn'); return;
       }
       // 10) chống kẹt: Luyện Công mà lâu không hạ được quái
@@ -769,7 +771,7 @@
     try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify(d)); } catch (e) {}
   }
 
-  window.__vlhbTimer = setInterval(function () { tick(); }, 5000);
+  window.__vlhbTimer = setInterval(function () { tick(); }, 3000);
   setTimeout(tick, 1500);
   window.__vlmAuto = { ver: VER, setCfg: function (c) { setCfg(c); if (!cfg.on) A.lastMainSet = 0; }, cfgNow: function () { return cfg; }, tick: tick, uiReset: function () {}, state: function () { return { act: A.act, status: A.status, pbLeft: pbLeft() }; } };
   log('[Auto] Đã nạp Auto Hùng Bá ' + VER);
