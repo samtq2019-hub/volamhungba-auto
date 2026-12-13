@@ -504,9 +504,56 @@
       window.dtNew = h;
     } catch (e) {}
   }
+  // ---------- theo dõi tiền (chỉ đọc S.gold + R.logs, không đụng gì) ----------
+  var GW = { g: -1, seq: -1, acc: 0, accT: 0, recent: [], sum: {}, inc: 0, sumT: 0 };
+  function gwStrip(s) { return String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(); }
+  function gwVan(n) { return (Math.round(n / 1e3) / 10).toLocaleString('vi-VN') + ' vạn'; }
+  function gwCat(t) {
+    if (/hút/i.test(t)) return 'Hút phôi';
+    if (/Dã Tẩu|nộp|Đổi nhiệm vụ/i.test(t)) return 'Dã Tẩu';
+    if (/sửa|độ bền/i.test(t)) return 'Sửa đồ';
+    if (/cường hóa|cường hoá|khảm|ép|ghép|nâng cấp|luyện|tẩy|thức tỉnh|đúc/i.test(t)) return 'Cường hóa / ép đồ';
+    if (/gửi|kho|rương bang|quỹ/i.test(t)) return 'Gửi kho / bang';
+    if (/mua|thuốc|tiệm|cửa hàng/i.test(t)) return 'Mua đồ / thuốc';
+    if (/tháp|làm mới|reset/i.test(t)) return 'Làm mới Tháp';
+    return t ? 'Khác' : 'Không rõ';
+  }
+  function goldWatch() {
+    try {
+      if (!inGame()) return;
+      var s = S(), r = g("R"); if (!s || !r) return;
+      var now = Date.now(), gold = +s.gold || 0, seq = r._logSeq | 0, logs = r.logs || [];
+      if (GW.g < 0) { GW.g = gold; GW.seq = seq; GW.sumT = now; return; }
+      if (seq !== GW.seq) {
+        var n = Math.min(30, Math.max(0, seq - GW.seq)); GW.seq = seq;
+        for (var i = n - 1; i >= 0; i--) {
+          var t = gwStrip(logs[i]);
+          if (t && !/kinh nghiệm|^Nhặt được|Phúc Duyên|Đã lưu đồng bộ/i.test(t)) GW.recent.push({ t: now, m: t });
+        }
+      }
+      GW.recent = GW.recent.filter(function (x) { return now - x.t < 4000; });
+      var d = gold - GW.g; GW.g = gold;
+      if (d > 0 && d < 5e7) GW.inc += d;
+      if (d < 0) { GW.acc += -d; if (!GW.accT) GW.accT = now; }
+      if (GW.acc > 0 && now - GW.accT > 1500) {
+        var msgs = GW.recent.map(function (x) { return x.m; });
+        var rel = msgs.filter(function (m) { return /lượng|vạn|mua|hút|sửa|bền|cường|khảm|ép|ghép|nâng|đổi|nộp|Dã Tẩu|gửi|tháp/i.test(m); });
+        var why = (rel.length ? rel : msgs).slice(-2).join(' | ').slice(0, 160);
+        var cat = gwCat(why);
+        GW.sum[cat] = (GW.sum[cat] || 0) + GW.acc;
+        if (GW.acc >= 1e4) log('[Tiền] −' + gwVan(GW.acc) + ' (còn ' + gwVan(gold) + ') ← ' + cat + (why ? ': ' + why : ' (game không ghi thông báo)'));
+        GW.acc = 0; GW.accT = 0; GW.recent = [];
+      }
+      if (now - GW.sumT > 60 * 60e3) {
+        var tot = 0, parts = Object.keys(GW.sum).sort(function (a, b) { return GW.sum[b] - GW.sum[a]; }).map(function (k) { tot += GW.sum[k]; return k + ' ' + gwVan(GW.sum[k]); });
+        if (tot > 0 || GW.inc > 0) log('[Tiền] 1 giờ qua: thu +' + gwVan(GW.inc) + ', tiêu −' + gwVan(tot) + (parts.length ? ' (' + parts.join(', ') + ')' : '') + ' · đang có ' + gwVan(gold));
+        GW.sum = {}; GW.inc = 0; GW.sumT = now;
+      }
+    } catch (e) {}
+  }
   window.__vlhbDtTimer && clearInterval(window.__vlhbDtTimer);
   var csWT = 0;
-  window.__vlhbDtTimer = setInterval(function () { dtHook(); dtGoldCheck(false); if (Date.now() - csWT >= 1000) { csWT = Date.now(); csWatch(); } }, 400);
+  window.__vlhbDtTimer = setInterval(function () { dtHook(); dtGoldCheck(false); goldWatch(); if (Date.now() - csWT >= 1000) { csWT = Date.now(); csWatch(); } }, 400);
 
   // ---------- vòng chính ----------
   async function tick() {
