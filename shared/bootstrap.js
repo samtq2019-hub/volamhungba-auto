@@ -30,7 +30,8 @@
     dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true,   // Dã Tẩu: đổi nhiệm vụ 'Nộp … lượng' đắt hơn dtGoldMax vạn (ưu tiên 1 Lệnh Bài, hết thì 10 vạn; luôn giữ chuỗi)   // tự Ủy Thác từ giờ uyThacTu tới giờ uyThacDen (giờ VN, tối đa 12 giờ/ngày theo luật game); hết giờ tự vào lại game nhận thưởng   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
     farmMap: -2,                            // bãi Luyện Công: -2 = giữ bãi đang chọn trong game, -1 = theo cấp (bãi tốt nhất), 0..21 = bãi cố định (ZONES của game)
     thapTu: 0,                              // Luyện công tới giờ này (giờ VN) rồi Leo Tháp tới khi gục; 0 = tắt
-    chongKet: true,                         // chống kẹt: đứng ở bãi lâu không hạ được quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang
+    chongKet: true,
+    bossNoRide: true,                       // tạm tắt "Tự lên ngựa khi di chuyển" của game lúc đánh Boss HK / Boss TG / Boss tuần / Tông Sư                         // chống kẹt: đứng ở bãi lâu không hạ được quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
   };
   var cfg = {};
@@ -94,7 +95,8 @@
     if (m === -2) {
       if (A.downUntil > Date.now() && A.downZone >= 0) return Math.min(zoneNow(), A.downZone);
       if (A.downFrom >= 0) { var f = A.downFrom; if (zoneNow() === f || !zoneOk(f)) { A.downFrom = -1; return zoneNow(); } return f; }   // hết 30 phút → về lại bãi cũ
-      return zoneNow();
+      var zc = zoneNow(); if (zc >= 0 && !zoneOk(zc)) return bestZone();   // vd vừa Chuyển Sinh về cấp 1: bãi cũ quá cấp → bãi tốt nhất
+      return zc;
     }
     if (m >= 0) { if (zoneOk(m)) return m; if (A.fmWarn !== m) { A.fmWarn = m; log('[Luyện công] Chưa đủ cấp vào ' + zoneName(m) + ' → tạm luyện ở ' + zoneName(bestZone()) + ' (bãi tốt nhất theo cấp)'); } }
     return bestZone();
@@ -261,6 +263,32 @@
   function luaTraiKey() { var d = vn(); return 'lt' + d.getUTCHours(); }
   function bossHkActive() { var s = S(), gb = s && s.gbState && s.gbState.active; return gb && gb.hp > 0 ? gb : null; }
   function bossTgActive() { var s = S(), a = s && s.wb16 && s.wb16.active; return a && !(a.hp <= 0) && !a.dead ? a : null; }
+  // ---------- Tắt "Tự lên ngựa khi di chuyển" lúc đánh Boss (game cứ lên/xuống ngựa liên tục cạnh boss → trễ chiêu) ----------
+  var BOSS_ACTS = { bossHk: 1, bossTg: 1, bossTuan: 1, tongSu: 1 };
+  function rideKey() { var s = S(); return 'vlhb_rideOff_' + (s ? s.name : ''); }
+  async function rideSet(on) {
+    var c = $('#tRide'), opened = false;
+    if (!c) { var b = $('#u20tt'); if (!b) return false; b.click(); await sl(700); opened = true; c = $('#tRide'); }
+    if (!c) return false;
+    if (c.checked !== on) { c.click(); await sl(200); }
+    if (opened) { var b2 = $('#u20tt'); if (b2) { b2.click(); await sl(300); } }
+    var s = S(); return !!s && (s.autoRide !== false) === on;
+  }
+  async function rideSync() {
+    var s = S(); if (!s) return;
+    if (A.rideOff == null) { try { A.rideOff = localStorage.getItem(rideKey()) === '1'; } catch (e) { A.rideOff = false; } }
+    var want = cfg.bossNoRide !== false && !!BOSS_ACTS[A.act];
+    if (want && !A.rideOff) {
+      if (s.autoRide === false) return;                     // người chơi đã tự tắt sẵn → không đụng
+      if (await rideSet(false)) {
+        A.rideOff = true; try { localStorage.setItem(rideKey(), '1'); } catch (e) {}
+        var R = g('R'), tm = g('toggleMount'); if (R && R.mounted && typeof tm === 'function') { try { tm(); } catch (e) {} }
+        log('[Ngựa] Đánh boss → tạm tắt "Tự lên ngựa khi di chuyển" (đỡ lên/xuống ngựa liên tục, trễ chiêu)');
+      }
+    } else if (!want && A.rideOff) {
+      if (await rideSet(true) || s.autoRide !== false) { A.rideOff = false; try { localStorage.removeItem(rideKey()); } catch (e) {} log('[Ngựa] Xong boss → bật lại "Tự lên ngựa khi di chuyển"'); }
+    }
+  }
   function startAct(k, ms) { A.act = k; A.actT = Date.now(); A.actMax = ms || 0; }
   async function endAct(why) {
     var k = A.act; A.act = ''; A.actKey = '';
@@ -280,11 +308,38 @@
 
   // Chuyển Sinh: CS 1–10 cấp 100; 11–50: 150; 51–100: 180; 101–150: 200; 151–200: 220; 201–250: 250; 251–300: 280; 301–500: 300
   function csNeed(next) { return next <= 10 ? 100 : next <= 50 ? 150 : next <= 100 ? 180 : next <= 150 ? 200 : next <= 200 ? 220 : next <= 250 ? 250 : next <= 300 ? 280 : 300; }
-  function csReady() { var s = S(); if (!s) return false; var reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0; return (s.lvl | 0) >= csNeed(reb + 1); }
+  function csReqLv(reb) { var f = g('rebornReqLv'); if (typeof f === 'function') { try { var v = f(reb) | 0; if (v > 0) return v; } catch (e) {} } return csNeed(reb + 1); }
+  function csReady() { var s = S(); if (!s) return false; var reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0; return (s.lvl | 0) >= csReqLv(reb); }
+  // Canh Chuyển Sinh NGAY (ngoài nhịp 5 s): 1 giây kiểm 1 lần, đủ cấp là gọi hàm chuyển sinh của game (như bấm nút "Chuyển sinh lần N" + OK)
+  var CSW = { busy: false, tryT: 0 };
+  function csWatch() {
+    try {
+      if (CSW.busy || !cfg.on || !cfg.autoCs || !inGame() || utStandby() || vis($('#vliKickOverlay'))) return;
+      var s = S(), reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, need = csReqLv(reb);
+      if ((s.lvl | 0) < need) return;
+      var R = g('R'); if (R && (R.dg || R.deadT > 0)) return;          // đang trong lượt Phó bản / trọng thương: đợi xong
+      var fn = g('doReborn'); if (typeof fn !== 'function') return;     // game không có hàm → để nhịp 5 s bấm giao diện
+      if (Date.now() - CSW.tryT < 20e3) return;
+      CSW.tryT = Date.now(); CSW.busy = true;
+      var lv0 = s.lvl | 0, asked = false, oc = window.confirm;
+      window.confirm = function (m) { if (/Chuyển sinh/i.test(String(m))) { asked = true; return true; } return oc.apply(window, arguments); };
+      try { fn(); } catch (e) { log('[Chuyển Sinh] Lỗi khi chuyển sinh: ' + (e && e.message || e)); }
+      finally { window.confirm = oc; }
+      setTimeout(function () {
+        CSW.busy = false;
+        var s2 = S(), r2 = (s2 && s2.rw && s2.rw.stat && s2.rw.stat.reborn) | 0;
+        if (r2 > reb) {
+          log('[Chuyển Sinh] Vừa đủ cấp ' + need + ' → chuyển sinh NGAY: CS ' + reb + ' → ' + r2 + ' (cấp ' + lv0 + ' → ' + (s2.lvl | 0) + ')');
+          alertU('Chuyển Sinh', 'Đã lên CS ' + r2); A.mcLvl = -1; A.farmT = 0; A.csT = Date.now();
+        } else log('[Chuyển Sinh] Đủ cấp ' + need + ', đã gọi chuyển sinh' + (asked ? ' + OK' : ' (game không hỏi xác nhận)') + ' nhưng CS chưa tăng – thử lại sau 20 giây');
+      }, 2500);
+    } catch (e) { CSW.busy = false; }
+  }
   async function taskCs() {
-    var s = S(), reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, need = csNeed(reb + 1), lv0 = s.lvl | 0;
+    var s = S(), reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, need = csReqLv(reb), lv0 = s.lvl | 0;
     if ((s.lvl | 0) < need) return false;
     if (!cfg.autoCs) { if (Date.now() - (A.csOffT || 0) > 30 * 60e3) { A.csOffT = Date.now(); log('[Chuyển Sinh] Đã đủ cấp ' + need + ' để lên CS ' + (reb + 1) + ' nhưng mục "Tự Chuyển Sinh" đang TẮT (bật trong Cài đặt)'); } return false; }
+    if (typeof g('doReborn') === 'function' && Date.now() - CSW.tryT < 90e3) return false;   // bộ canh 1 giây đang lo Chuyển Sinh
     if (Date.now() - A.csT < 60e3) return false;
     A.csT = Date.now();
     log('[Chuyển Sinh] Đủ cấp (' + s.lvl + '/' + need + ') → Chuyển Sinh lần ' + (reb + 1));
@@ -447,7 +502,8 @@
     } catch (e) {}
   }
   window.__vlhbDtTimer && clearInterval(window.__vlhbDtTimer);
-  window.__vlhbDtTimer = setInterval(function () { dtHook(); dtGoldCheck(false); }, 400);
+  var csWT = 0;
+  window.__vlhbDtTimer = setInterval(function () { dtHook(); dtGoldCheck(false); if (Date.now() - csWT >= 1000) { csWT = Date.now(); csWatch(); } }, 400);
 
   // ---------- vòng chính ----------
   async function tick() {
@@ -492,6 +548,7 @@
       if (cfg.autoCs && !inDg && !userBusy() && csReady()) { if (await taskCs()) return; }
 
       // việc đang làm
+      try { await rideSync(); } catch (eR) {}
       if (A.act) {
         if (A.act === 'bossHk') {
           if (!gbA) { A.hkKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; log('[Boss HK] Boss đã bị hạ → quay lại Lửa Trại'); } else { await endAct('Boss Hoàng Kim đã bị hạ / hết giờ'); return; } }
@@ -573,7 +630,7 @@
       // 9) đang Luyện Công mà đứng ở thành (sau Lửa Trại…) / sai bãi → về bãi
       var R2 = g('R');
       if (s.mode === 'farm' && deathGuard(now)) { A.farmT = now; await goFarm('bị hạ gục liên tục'); return; }
-      if (s.mode === 'farm' && !ltOn && now - (A.farmT || 0) > 60e3 && R2 && !R2.dg && (R2.town || ((parseInt(cfg.farmMap, 10) !== -2 || A.downUntil > now || A.downFrom >= 0) && farmTarget() >= 0 && zoneNow() !== farmTarget()))) {
+      if (s.mode === 'farm' && !ltOn && now - (A.farmT || 0) > 60e3 && R2 && !R2.dg && (R2.town || ((parseInt(cfg.farmMap, 10) !== -2 || A.downUntil > now || A.downFrom >= 0 || (zoneNow() >= 0 && !zoneOk(zoneNow()))) && farmTarget() >= 0 && zoneNow() !== farmTarget()))) {
         A.farmT = now; await goFarm(R2.town ? 'đang đứng ở thành' : 'về bãi đã chọn'); return;
       }
       // 10) chống kẹt: Luyện Công mà lâu không hạ được quái
@@ -653,7 +710,7 @@
       pbCon: pbLeft(), towerBest: s.rw && s.rw.stat && s.rw.stat.towerBest, luaTrai: A.act === 'luaTrai', bossHk: A.act === 'bossHk', bossTg: A.act === 'bossTg',
       bai: (R && R.town) ? 'Thành' : (R && (R.tower || R.tower2)) ? 'Tháp' : (R && R.dg) ? 'Phó bản' : zoneName(zoneNow()), zi: zoneNow(), kills: s.totalKills | 0,
       gbNext: (s.gbState && s.gbState.active && s.gbState.active.hp > 0) ? 0 : ((s.gbState && s.gbState.nextT) || -1),
-      party: partyInfo(), lk: done('lk'), dd: done('dd'), ts: done('ts'), bt: done('bt'), csNeed: csNeed(((s.rw && s.rw.stat && s.rw.stat.reborn) | 0) + 1) };
+      party: partyInfo(), lk: done('lk'), dd: done('dd'), ts: done('ts'), bt: done('bt'), csNeed: csReqLv((s.rw && s.rw.stat && s.rw.stat.reborn) | 0) };
     var gb = s.gbState && s.gbState.active;
     var d = { x: x, actionStatus: A.status, online: !!(N && N.wsConnected), life: R && Math.round(R.life),
       // cho app Android (dải trạng thái)

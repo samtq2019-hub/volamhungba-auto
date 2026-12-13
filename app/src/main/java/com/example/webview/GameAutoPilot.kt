@@ -145,6 +145,7 @@ data class AutoConfig(
     val hbBai: Int = -2,            // Hùng Bá: bãi Luyện Công (-2 giữ bãi game, -1 theo cấp, 0..21)
     val thapTu: Int = 0,
     val chongKet: Boolean = true,
+    val bossNoRide: Boolean = true,
     val uyThac: Boolean = false,
     val uyThacTu: Int = 23,
     val uyThacDen: Int = 7,
@@ -186,6 +187,7 @@ data class AutoConfig(
         o.put("farmMap", hbBai.coerceIn(-2, 21))
         o.put("thapTu", thapTu.coerceIn(0, 23))
         o.put("chongKet", chongKet)
+        o.put("bossNoRide", bossNoRide)
         o.put("thap", thap)
         o.put("thapAfterMode", normalizeThapAfterMode(thapAfterMode))
         o.put("thapNeDon", thapNeDon)
@@ -628,6 +630,7 @@ data class AutoConfig(
                 hbBai = o.optInt("farmMap", DEF.hbBai).coerceIn(-2, 21),
                 thapTu = o.optInt("thapTu", DEF.thapTu).coerceIn(0, 23),
                 chongKet = o.optBoolean("chongKet", DEF.chongKet),
+                bossNoRide = o.optBoolean("bossNoRide", DEF.bossNoRide),
                 uyThac = o.optBoolean("uyThac", DEF.uyThac),
                 uyThacTu = o.optInt("uyThacTu", DEF.uyThacTu).coerceIn(0, 23),
                 uyThacDen = o.optInt("uyThacDen", DEF.uyThacDen).coerceIn(0, 23),
