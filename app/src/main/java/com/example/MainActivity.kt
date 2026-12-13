@@ -135,6 +135,42 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+        window.decorView.postDelayed({ reportLastExit() }, 4000)
+    }
+
+    /** Hùng Bá: đọc lý do lần trước app bị tắt (Android 11+) và ghi vào Nhật ký – để biết vì sao app "tắt hẳn" lúc đêm. */
+    private fun reportLastExit() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        runCatching {
+            val am = getSystemService(android.app.ActivityManager::class.java) ?: return
+            val list = am.getHistoricalProcessExitReasons(packageName, 0, 6)
+            val prefs = getSharedPreferences("vlhb_exit", MODE_PRIVATE)
+            val seen = prefs.getLong("seen", 0L)
+            val fresh = list.filter { it.timestamp > seen }.sortedBy { it.timestamp }
+            if (fresh.isEmpty()) return
+            prefs.edit().putLong("seen", fresh.maxOf { it.timestamp }).apply()
+            val fmt = java.text.SimpleDateFormat("HH:mm dd/MM", java.util.Locale.getDefault())
+            fresh.forEach { e ->
+                val why = when (e.reason) {
+                    android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "điện thoại thiếu RAM, hệ thống đóng app"
+                    android.app.ApplicationExitInfo.REASON_CRASH -> "app bị lỗi (crash)"
+                    android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "app / WebView bị lỗi (crash native)"
+                    android.app.ApplicationExitInfo.REASON_ANR -> "app bị treo không phản hồi (ANR)"
+                    android.app.ApplicationExitInfo.REASON_SIGNALED -> "bị hệ thống / trình dọn dẹp – tiết kiệm pin của máy dừng (tín hiệu ${e.status})"
+                    android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "bị vuốt tắt / Buộc dừng / cập nhật app"
+                    android.app.ApplicationExitInfo.REASON_USER_STOPPED -> "bị dừng trong Cài đặt"
+                    android.app.ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "dùng quá nhiều pin / CPU, hệ thống đóng"
+                    android.app.ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "WebView / thành phần hệ thống bị dừng"
+                    android.app.ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "quyền của app bị đổi"
+                    android.app.ApplicationExitInfo.REASON_EXIT_SELF -> "app tự thoát"
+                    android.app.ApplicationExitInfo.REASON_OTHER -> "hệ thống đóng app (lý do khác)"
+                    else -> "mã lý do ${e.reason}"
+                }
+                val bg = if (e.importance > android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND_SERVICE) " · lúc đó app chạy nền" else ""
+                val desc = e.description?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""
+                viewModel.tabManager.appendGameLog(0, "[App] App bị tắt lúc ${fmt.format(java.util.Date(e.timestamp))}: $why$bg$desc")
+            }
+        }
     }
 
     override fun onResume() {

@@ -118,10 +118,41 @@ function pushState() {
   for (let i = 0; i < nAcc(); i++) running[i] = !!alive(i);
   sendPanel('p:statechg', { running, hidden, hotkeyOk });
 }
+// ---------- Nhật ký ra FILE + ghi lý do app tắt (để biết vì sao app "tắt hẳn" lúc đêm) ----------
+let fileLogQ = [], fileLogT = null;
+function logDir() { const d = path.join(app.getPath('userData'), 'nhat-ky'); try { fs.mkdirSync(d, { recursive: true }); } catch (e) {} return d; }
+function dayStr(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function flushFileLog() {
+  clearTimeout(fileLogT); fileLogT = null; if (!fileLogQ.length) return;
+  try { fs.appendFileSync(path.join(logDir(), 'nhat-ky-' + dayStr(new Date()) + '.txt'), fileLogQ.join('\n') + '\n'); } catch (e) {}
+  fileLogQ = [];
+}
+function sessFile() { return path.join(app.getPath('userData'), 'phien-chay.json'); }
+let sessStart = Date.now(), quitWhy = '';
+function writeSess(clean) { try { fs.writeFileSync(sessFile(), JSON.stringify({ start: sessStart, alive: Date.now(), clean: clean || '', ver: VER, build: (function () { try { return localBuild(); } catch (e) { return 0; } })() })); } catch (e) {} }
+function hm(t) { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ' ' + String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0'); }
+function checkLastExit() {
+  let prev = null; try { prev = JSON.parse(fs.readFileSync(sessFile(), 'utf8')); } catch (e) {}
+  if (prev && !prev.clean && prev.alive) {
+    const boot = Date.now() - require('os').uptime() * 1000;
+    let why;
+    if (boot > prev.alive) why = 'MÁY TÍNH ĐÃ KHỞI ĐỘNG LẠI lúc ' + hm(boot) + ' (Windows Update tự khởi động lại / mất điện / tắt máy) → app tắt theo';
+    else why = 'app bị đóng đột ngột (không phải bấm Thoát, máy KHÔNG khởi động lại) – có thể Windows / phần mềm diệt virus / thiếu RAM đóng app, hoặc app lỗi';
+    const m = 'Lần trước app tắt lúc khoảng ' + hm(prev.alive) + ': ' + why + '. Nhật ký lần đó: ' + path.join(logDir(), 'nhat-ky-' + dayStr(new Date(prev.alive)) + '.txt');
+    addLog(-1, '[App] ' + m); addNotice(-1, 'App bị tắt lúc ' + hm(prev.alive), m);
+  } else if (prev && prev.clean) addLog(-1, '[App] Lần trước app tắt lúc ' + hm(prev.alive) + ' (' + prev.clean + ')');
+  try { const old = Date.now() - 7 * 864e5; fs.readdirSync(logDir()).forEach((f) => { const fp = path.join(logDir(), f); try { if (fs.statSync(fp).mtimeMs < old) fs.unlinkSync(fp); } catch (e) {} }); } catch (e) {}
+  writeSess('');
+  setInterval(() => writeSess(''), 30000);
+}
+process.on('uncaughtException', (e) => { try { addLog(-1, '[App] Lỗi trong app (đã chặn, app chạy tiếp): ' + (e && e.stack ? String(e.stack).split('\n').slice(0, 3).join(' | ') : e)); flushFileLog(); } catch (e2) {} });
+process.on('unhandledRejection', (e) => { try { addLog(-1, '[App] Lỗi bất đồng bộ: ' + (e && e.message ? e.message : String(e)).slice(0, 200)); } catch (e2) {} });
+
 function addLog(i, msg) {
   const d = new Date();
   const t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0');
   const rec = { i, t, msg };
+  fileLogQ.push(t + ' [' + (i < 0 ? 'app' : 'acc' + (i + 1)) + '] ' + msg); if (!fileLogT) fileLogT = setTimeout(flushFileLog, 3000);
   logBuf.push(rec);
   if (logBuf.length > 800) logBuf.splice(0, logBuf.length - 800);
   sendPanel('p:log', rec);
@@ -429,6 +460,13 @@ function openGame(i) {
   });
   w.on('did-finish-load', () => { try { if (games[i]) games[i].loadAt = Date.now(); } catch (eL) {} try { if (games[i] && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); setTimeout(() => { try { applyLayout(); } catch (eAL) {} }, 1200); });
   w.on('before-input-event', () => noteInput());
+  w.on('render-process-gone', (_e, d) => {
+    const why = (d && d.reason) || '?';
+    addLog(i, '[App] Trang game bị sập (' + why + (why === 'oom' ? ' – hết bộ nhớ' : '') + ', mã ' + ((d && d.exitCode) || 0) + ') → tự mở lại sau 5 giây');
+    flushFileLog();
+    setTimeout(() => { try { if (alive(i) && games[i].view.webContents === w) w.loadURL(config.accounts[i].url || GAME_URL); } catch (e) {} }, 5000);
+  });
+  w.on('unresponsive', () => addLog(i, '[App] Trang game không phản hồi (treo)'));
   // Giu trang game luon "dang hien thi + co focus" de khong bi dung timer/rAF khi o nen hoac sau khi chet/bi day ra khoi thap
   // Hung Ba: mac dinh bao game "dang hien" (de game ve + chay binh thuong khi cua so bi che). Khi KHOA MAY (Win+L) hoac An game (tuy chon)
   // thi bao "dang an" (window.__vlmSetHidden(true)) -> game TU chay bang Worker 50 ms (bgWorkerStart, simulateFrame) khong can ve -> van chay khi Win+L, nhe may.
@@ -500,7 +538,7 @@ function updateTray(on) {
         tray.on('click', () => setHidden(false));
         tray.setContextMenu(Menu.buildFromTemplate([
           { label: 'Hiện cửa sổ', click: () => setHidden(false) },
-          { label: 'Thoát', click: () => { try { app.quit(); } catch (e) {} } }
+          { label: 'Thoát', click: () => { quitWhy = 'bấm Thoát ở khay'; try { app.quit(); } catch (e) {} } }
         ]));
       }
     } else if (tray) {
@@ -690,6 +728,7 @@ ipcMain.handle('p:probe', async (e, i) => {
   const n = await runJs(i, "(window.__vlmAuto&&window.__vlmAuto.probe)?window.__vlmAuto.probe('bấm tay'):0");
   return n ? Math.round(n / 1024) + ' KB' : '';
 });
+ipcMain.handle('p:logDir', () => { try { flushFileLog(); shell.openPath(logDir()); } catch (e) {} return true; });
 ipcMain.handle('p:probeDir', () => {
   try {
     fs.mkdirSync(probeDir(), { recursive: true });
@@ -816,6 +855,7 @@ function createPanel() {
   panel.setMenuBarVisibility(false);
   panel.loadFile(path.join(__dirname, 'panel', 'index.html'));
   panel.webContents.on('before-input-event', () => noteInput());
+  panel.on('close', () => { if (!quitWhy) quitWhy = 'đóng cửa sổ app'; });
   panel.on('closed', () => { panel = null; app.quit(); });
   // Bang dieu khien bi sap / treo -> ghi log + tu tai lai (tranh cua so trang xoa)
   panel.webContents.on('render-process-gone', (_e, d) => {
@@ -1005,7 +1045,7 @@ function applyUpdate() {
   ].join('\r\n');
   fs.writeFileSync(bat, script);
   require('child_process').spawn('cmd.exe', ['/c', bat], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-  app.quit();
+  quitWhy = 'cập nhật bản mới'; app.quit();
   return true;
 }
 ipcMain.handle('p:fix', (e, i, key) => {
@@ -1027,6 +1067,7 @@ app.whenReady().then(() => {
     const META = JSON.parse(fs.readFileSync(path.join(__dirname, 'gen', 'meta.json'), 'utf8')); VER = META.ver; APPVER = META.appVer || '';
   } catch (e) { console.error('Thieu file gen/*: chay "npm run extract" truoc', e); }
   config = loadConfig();
+  try { checkLastExit(); } catch (eX) {}
   psbId = powerSaveBlocker.start('prevent-app-suspension');   // tat man hinh van chay
   // Win+L (khoa may): ghi lai de do FPS trong luc khoa; mo khoa -> ve lai + kiem tra trang xoa
   try {
@@ -1036,7 +1077,8 @@ app.whenReady().then(() => {
       setTimeout(() => { try { repaintAll(''); } catch (e) {} }, 500);
       setTimeout(() => { try { whiteCheck('sau khi mo khoa may'); } catch (e) {} }, 3000);
     });
-    powerMonitor.on('suspend', () => addLog(-1, 'May vao che do NGU (sleep): game se dung cho toi khi may thuc'));
+    powerMonitor.on('suspend', () => { addLog(-1, 'May vao che do NGU (sleep): game se dung cho toi khi may thuc'); flushFileLog(); });
+    powerMonitor.on('shutdown', () => { quitWhy = 'Windows tắt máy / khởi động lại'; addLog(-1, '[App] Windows đang tắt máy / khởi động lại'); flushFileLog(); writeSess(quitWhy); });
     powerMonitor.on('resume', () => { addLog(-1, 'May thuc day -> tai lai trang thai'); setTimeout(() => { try { repaintAll(''); whiteCheck('sau khi may thuc'); } catch (e) {} }, 3000); });
   } catch (ePm) {}
   createPanel();
@@ -1046,6 +1088,7 @@ app.whenReady().then(() => {
   setInterval(() => checkUpdate(false), 15 * 60 * 1000);
 });
 app.on('second-instance', () => { if (hidden) setHidden(false); if (panel) { if (panel.isMinimized()) panel.restore(); panel.show(); panel.focus(); } });
+app.on('before-quit', () => { try { addLog(-1, '[App] Đang tắt app (' + (quitWhy || 'thoát') + ')'); flushFileLog(); writeSess(quitWhy || 'thoát'); } catch (e) {} });
 app.on('will-quit', () => { try { globalShortcut.unregisterAll(); if (psbId >= 0) powerSaveBlocker.stop(psbId); } catch (e) {} });
 app.on('window-all-closed', () => app.quit());
 // Tien trinh ve hinh (GPU) / tien trinh khac bi sap -> ghi log de biet nguyen nhan cua so trang

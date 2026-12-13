@@ -703,6 +703,7 @@
     $('#btnHide').onclick = function () { API.toggleHide(); };
     $('#logFilter').onchange = renderLog;
     $('#logClear').onclick = function () { S.logs = []; renderLog(); };
+    if ($('#logOpenDir')) $('#logOpenDir').onclick = function () { if (API.logDir) API.logDir(); };
     API.onLog(addLog);
     API.onNotice(function (r) { S.notices = S.notices || []; S.notices.unshift(r); if (S.notices.length > 100) S.notices.length = 100; if (S.tab === 'not') renderNotices(); else updNBadge(); });
     $('#notClear').onclick = function () { S.notices = []; NS.read = []; lsSet('vlm_noti_read', '[]'); API.clearNotices(); renderNotices(); };

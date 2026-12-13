@@ -26,5 +26,6 @@ contextBridge.exposeInMainWorld('api', {
   onThumb: (cb) => ipcRenderer.on('p:thumb', (_e, d) => cb(d)),
   probe: (i) => ipcRenderer.invoke('p:probe', i),
   probeDir: () => ipcRenderer.invoke('p:probeDir'),
+  logDir: () => ipcRenderer.invoke('p:logDir'),
   onState: (cb) => ipcRenderer.on('p:statechg', (_e, d) => cb(d))
 });
