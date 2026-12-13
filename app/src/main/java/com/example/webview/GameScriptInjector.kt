@@ -864,7 +864,7 @@ object GameScriptInjector {
                     const elapsed = now - lastFrameTime;
                     lastFrameTime = now;
 
-                    const safeDelta = (elapsed > 0 && elapsed <= 50) ? elapsed : Math.min(Math.max(elapsed, 16), 50);
+                    const safeDelta = (elapsed > 0) ? Math.min(elapsed, 250) : 16;   // Hùng Bá 0.9.16: theo thời gian THẬT (game tự giới hạn 0,25 s/khung). Trước giới hạn 50 ms → tab nền 240 ms/khung chạy chậm ~5 lần → quái/bãi lag, nhân vật đứng
                     virtualTime += safeDelta;
                     window.__vlmFrameSeq = ((window.__vlmFrameSeq || 0) + 1) | 0;
 
