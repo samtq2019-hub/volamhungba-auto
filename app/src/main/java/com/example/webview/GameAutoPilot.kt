@@ -147,10 +147,20 @@ data class AutoConfig(
     val chongKet: Boolean = true,
     val bossNoRide: Boolean = true,
     val hkBo: Boolean = true,
+    val tuDangNhapLai: Boolean = true,
     val hkMaxPhut: Int = 0,
     val csNhanh: Boolean = false,
-    val csNhanhLv: Int = 90,
+    val csNhanhSauDt: Boolean = true,
+    val pbGiuLuot: Boolean = true,
+    val csNhanhLv: Int = 80,
     val tuCongDiem: Boolean = false,
+    val tnTuDat: Boolean = false,
+    val tnDuDo: Boolean = true,
+    val tnStr: Int = 0,
+    val tnDex: Int = 0,
+    val tnVit: Int = 0,
+    val tnEng: Int = 0,
+    val skTheoBang: Boolean = false,
     val uyThac: Boolean = false,
     val uyThacTu: Int = 23,
     val uyThacDen: Int = 7,
@@ -194,10 +204,20 @@ data class AutoConfig(
         o.put("chongKet", chongKet)
         o.put("bossNoRide", bossNoRide)
         o.put("hkBo", hkBo)
+        o.put("tuDangNhapLai", tuDangNhapLai)
         o.put("hkMaxPhut", hkMaxPhut.coerceIn(0, 25))
         o.put("csNhanh", csNhanh)
-        o.put("csNhanhLv", csNhanhLv.coerceIn(10, 300))
+        o.put("csNhanhSauDt", csNhanhSauDt)
+        o.put("pbGiuLuot", pbGiuLuot)
+        o.put("csNhanhLv", csNhanhLv.coerceIn(0, 300))
         o.put("tuCongDiem", tuCongDiem)
+        o.put("tnTuDat", tnTuDat)
+        o.put("tnDuDo", tnDuDo)
+        o.put("tnStr", tnStr.coerceIn(0, 5))
+        o.put("tnDex", tnDex.coerceIn(0, 5))
+        o.put("tnVit", tnVit.coerceIn(0, 5))
+        o.put("tnEng", tnEng.coerceIn(0, 5))
+        o.put("skTheoBang", skTheoBang)
         o.put("thap", thap)
         o.put("thapAfterMode", normalizeThapAfterMode(thapAfterMode))
         o.put("thapNeDon", thapNeDon)
@@ -642,10 +662,20 @@ data class AutoConfig(
                 chongKet = o.optBoolean("chongKet", DEF.chongKet),
                 bossNoRide = o.optBoolean("bossNoRide", DEF.bossNoRide),
                 hkBo = o.optBoolean("hkBo", DEF.hkBo),
+                tuDangNhapLai = o.optBoolean("tuDangNhapLai", DEF.tuDangNhapLai),
                 hkMaxPhut = o.optInt("hkMaxPhut", DEF.hkMaxPhut).coerceIn(0, 25),
                 csNhanh = o.optBoolean("csNhanh", DEF.csNhanh),
-                csNhanhLv = o.optInt("csNhanhLv", DEF.csNhanhLv).coerceIn(10, 300),
+                csNhanhSauDt = o.optBoolean("csNhanhSauDt", DEF.csNhanhSauDt),
+                pbGiuLuot = o.optBoolean("pbGiuLuot", DEF.pbGiuLuot),
+                csNhanhLv = o.optInt("csNhanhLv", DEF.csNhanhLv).coerceIn(0, 300),
                 tuCongDiem = o.optBoolean("tuCongDiem", DEF.tuCongDiem),
+                tnTuDat = o.optBoolean("tnTuDat", DEF.tnTuDat),
+                tnDuDo = o.optBoolean("tnDuDo", DEF.tnDuDo),
+                tnStr = o.optInt("tnStr", 0).coerceIn(0, 5),
+                tnDex = o.optInt("tnDex", 0).coerceIn(0, 5),
+                tnVit = o.optInt("tnVit", 0).coerceIn(0, 5),
+                tnEng = o.optInt("tnEng", 0).coerceIn(0, 5),
+                skTheoBang = o.optBoolean("skTheoBang", DEF.skTheoBang),
                 uyThac = o.optBoolean("uyThac", DEF.uyThac),
                 uyThacTu = o.optInt("uyThacTu", DEF.uyThacTu).coerceIn(0, 23),
                 uyThacDen = o.optInt("uyThacDen", DEF.uyThacDen).coerceIn(0, 23),

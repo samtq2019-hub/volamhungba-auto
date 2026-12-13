@@ -129,7 +129,7 @@
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
   var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, ldtSo: 0, knbGiu: 0,
-    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, csNhanh: false, csNhanhLv: 90, tuCongDiem: false };
+    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, tuDangNhapLai: true, csNhanh: false, csNhanhLv: 80, csNhanhPb: 'hsl', csNhanhSauDt: true, pbGiuLuot: true, tuCongDiem: false, tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0, skTheoBang: false };
   var ZONES_VN = ['Dược Vương Cốc (1–10)', 'Hoa Sơn (10–20)', 'Kiếm Các Tây Bắc (20–30)', 'Thục Cương sơn (30–40)', 'Thanh Thành sơn (40–50)', 'Thiên Tâm động (50–60)', 'Hoành Sơn Phái (60–70)', 'Lâm Du Quan (70–80)', 'Chân núi Trường Bạch (80–90)', 'Sa Mạc 1 (90–100)', 'Sa Mạc 2 (100–110)', 'Tiến Cúc động (110–120)', 'Khoả Lang động (120–130)', 'Sa Mạc 3 (130–140)', 'Trường Bạch sơn Nam (140–150)', 'Trường Bạch sơn Bắc (150–160)', 'Phong Lăng độ (160–170)', 'Mạc Cao Quật (170–180)', 'Băng Hà động (180–190)', 'Dương Trung động (190–200)', 'Map Train Cấp 200 (200–250)', 'Map Train Cấp 300 (250–300)'];
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -327,7 +327,8 @@
     c.appendChild(grid([mkSelect('🗺 Bãi Luyện Công', 'farmMap', [['-2', 'Giữ bãi đang chọn trong game'], ['-1', 'Theo cấp (bãi tốt nhất, tự đổi khi lên cấp)']].concat(ZONES_VN.map(function (n, i) { return [String(i), n]; }))),
       mkNum('Luyện công tới giờ này rồi Leo Tháp (0 = tắt)', 'thapTu', 'giờ VN, leo tới khi gục rồi về luyện công', 23)]));
     c.appendChild(grid([mkCheck('🧲 Chống kẹt ở bãi', 'chongKet', 'Đứng yên không đánh 45 giây (không có quái ở gần / kẹt chỗ không đi tới quái / bãi không có quái) hoặc 2 phút không hạ được quái: bật lại Tự đánh → sang bãi bên cạnh rồi quay lại (2 lần) → tải lại trang (tối đa 30 phút/lần)'), mkCheck('🐎 Tắt Tự lên ngựa khi đánh Boss', 'bossNoRide', 'Lúc đánh Boss HK / Boss Thế Giới / Boss tuần / Tông Sư: tạm tắt "Tự lên ngựa khi di chuyển" của game (đỡ lên xuống ngựa liên tục làm trễ chiêu), đánh xong bật lại')]));
-    c.appendChild(grid([mkCheck('⏱ Tự bỏ Boss HK khi đánh không kịp', 'hkBo', 'Boss Hoàng Kim là boss riêng, chỉ ở 25 phút, hết giờ chưa hạ = không thưởng. Đánh 2 phút để đo tốc độ trừ máu, tính không kịp hạ trước khi boss biến mất (hoặc 3 phút không trừ được máu) thì bỏ, về luyện công'), mkNum('Đánh Boss HK tối đa (phút, 0 = không giới hạn)', 'hkMaxPhut', '', 25)]));
+    c.appendChild(grid([mkCheck('⏱ Tự bỏ Boss HK khi đánh không kịp', 'hkBo', 'Boss Hoàng Kim là boss riêng, chỉ ở 25 phút, hết giờ chưa hạ = không thưởng. Đánh 2 phút để đo tốc độ trừ máu, tính không kịp hạ trước khi boss biến mất (hoặc 3 phút không trừ được máu) thì bỏ, về luyện công. Đang giờ Lửa Trại: đánh 1 phút để đo, kịp hạ trong 10 phút mới đánh tiếp, quá 11 phút thì bỏ, quay lại Lửa Trại'), mkNum('Đánh Boss HK tối đa (phút, 0 = không giới hạn)', 'hkMaxPhut', '', 25)]));
+    c.appendChild(grid([mkCheck('🔁 Tự đăng nhập lại khi bị ngắt kết nối', 'tuDangNhapLai', 'Bị đăng nhập ở nơi khác / máy chủ ngắt kết nối → chờ 1 phút rồi tự bấm "Tải lại & Đăng nhập lại". Chỉ dừng khi bạn đăng xuất hoặc tắt app.')]));
     c.appendChild(el('div', 'hint', 'Xong mọi hoạt động (Lửa Trại, Boss, Phó bản, Tông Sư…) auto đưa nhân vật về đúng bãi này. Bãi chưa đủ cấp thì tạm luyện ở bãi tốt nhất.'));
     c.appendChild(el('div', 'hint', 'Phần đánh quái, mua thuốc, mặc / bán / sửa đồ, cộng điểm, trả – nhận Dã Tẩu: dùng bảng <b>Trợ Thủ</b> có sẵn của game. Auto này lo lịch hoạt động và chuyển chế độ.'));
     p.appendChild(c);
@@ -369,7 +370,11 @@
     p.appendChild(c);
 
     c = card('Chuyển Sinh');
-    c.appendChild(grid([mkCheck('⚡ CS nhanh (sau Chuyển Sinh)', 'csNhanh', 'Cấp còn thấp sau CS: vào Phó bản cao nhất, đánh tới ải cuối thì ra (game chỉ trừ lượt khi vượt qua phó bản → không mất lượt), vào lại liên tục tới cấp bên cạnh rồi về chế độ chính (Dã Tẩu / Luyện công / Lửa Trại) tới khi đủ cấp CS. Thua 3 lần/15 phút ở 1 phó bản thì xuống phó bản thấp hơn. Boss HK / Lửa Trại vẫn ưu tiên.'), mkNum('CS nhanh tới cấp', 'csNhanhLv', 'rồi về chế độ chính', 300)]));
+    c.appendChild(grid([mkCheck('⚡ CS nhanh (sau Chuyển Sinh)', 'csNhanh', 'Cấp còn thấp sau CS: vào Phó bản cao nhất, đánh tới ải cuối thì ra (game chỉ trừ lượt khi vượt qua phó bản → không mất lượt), vào lại liên tục tới cấp bên cạnh rồi về chế độ chính (Dã Tẩu / Luyện công / Lửa Trại) tới khi đủ cấp CS. Thua 3 lần/15 phút ở 1 phó bản thì xuống phó bản thấp hơn. Boss HK / Lửa Trại vẫn ưu tiên.'), mkNum('CS nhanh (Phó bản) tới cấp', 'csNhanhLv', 'mặc định 90 cho mọi mốc CS, rồi chạy Dã Tẩu (tự dùng Lệnh Bài Dã Tẩu khi hết lượt, 1 lệnh = 20 nhiệm vụ) tới khi đủ cấp CS. 0 = cấp cần CS − 10', 300), mkSelect('Phó bản CS nhanh', 'csNhanhPb', [['hsl', 'Hoa Sơn 190 (nhiều kinh nghiệm nhất)'], ['mcb', 'Mạc Cao 170'], ['kct', 'Kiếm Các 140'], ['pdq', 'Phong Đô 110']])]));
+    c.appendChild(grid([mkCheck('📜 CS nhanh xong → chạy Dã Tẩu tới khi đủ cấp CS', 'csNhanhSauDt', 'Đủ cấp dừng CS nhanh thì chuyển chế độ Nhiệm Vụ (Dã Tẩu – nhiều kinh nghiệm) cho tới khi đủ cấp Chuyển Sinh'), mkCheck('🗓 Giữ lượt Phó bản cho CS nhanh, đi PB hằng ngày sát 24 giờ', 'pbGiuLuot', 'Vượt hết 2 lượt/ngày thì nút PB khóa → CS nhanh không vào được. Auto để dành lượt, tự tính thời gian để đi xong các PB còn lượt trước 24 giờ (qua ngày game làm mới)')]));
+    c.appendChild(grid([mkCheck('🎯 Tiềm năng: tự đặt (mỗi cấp cộng bao nhiêu điểm)', 'tnTuDat', 'Mỗi cấp game cho 5 điểm tiềm năng; sau Chuyển Sinh trả lại cả cục. Auto bấm nút + của game chia theo tỉ lệ 4 ô dưới (VD 3·1·1·0 = 60% Sức mạnh, 20% Thân pháp, 20% Sinh khí). Bật mục này thì ô "Tự cộng điểm" của game bị tắt để không cộng chồng.'), mkCheck('📋 Kỹ năng: cộng theo bảng đã lưu', 'skTheoBang', 'Lúc đủ cấp Chuyển Sinh, auto lưu bảng kỹ năng đang có (cấp từng kỹ năng); sau CS có điểm là bấm + cộng lại đúng bảng đó (chiêu chính trước, kỹ năng chưa đủ cấp mở thì chờ). Nhật ký ghi bảng đã lưu.')]));
+    c.appendChild(grid([mkCheck('👕 Cộng đủ yêu cầu đồ đang mặc trước (sức mạnh / thân pháp…), còn lại chia theo tỉ lệ', 'tnDuDo')]));
+    c.appendChild(grid([mkNum('Sức mạnh / cấp', 'tnStr', '', 5), mkNum('Thân pháp / cấp', 'tnDex', '', 5), mkNum('Sinh khí / cấp', 'tnVit', '', 5), mkNum('Nội công / cấp', 'tnEng', '', 5)]));
     c.appendChild(grid([mkCheck('➕ Tự cộng điểm tiềm năng và võ công', 'tuCongDiem', 'Bật ô "Tự cộng điểm tiềm năng và võ công" trong Trợ Thủ của game – mỗi lần lên cấp game tự cộng (hợp với CS nhanh)')]));
     c.appendChild(grid([mkCheck('Tự Chuyển Sinh khi đủ cấp', 'autoCs', 'CS 1–10: cấp 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300')]));
     p.appendChild(c);
@@ -520,7 +525,7 @@
     if (!x) return '';
     if (x.dead) return badge('bad', '💀 Đã chết');
     if (x.luaTrai) return badge('ok', '🔥 Lửa Trại');
-    if (x.kicked) return badge('bad', '⛔ Acc đăng nhập nơi khác – auto dừng');
+    if (x.kicked) return badge('bad', '⛔ Bị ngắt kết nối' + (x.kickWhy ? ': ' + String(x.kickWhy).slice(0, 60) : '') + ' – xem nhật ký');
     if (x.uyThac) return badge('ok', '🌙 Đang Ủy Thác');
     if (x.bossHk) return badge('ok', '👑 Đánh Boss Hoàng Kim');
     if (x.bossTg) return badge('ok', '🌍 Đánh Boss Thế Giới');

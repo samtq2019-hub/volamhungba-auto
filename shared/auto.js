@@ -34,8 +34,15 @@
     bossNoRide: true,
     hkBo: true,                             // Boss HK đánh không kịp hạ trước khi boss biến mất (25 phút) → bỏ, về luyện công
     csNhanh: false,                         // CS nhanh: sau Chuyển Sinh (cấp thấp) vào Phó bản cao nhất, đánh tới ải cuối thì ra (chưa vượt = không mất lượt), vào lại – tới cấp csNhanhLv thì về chế độ chính
-    csNhanhLv: 90,
+    csNhanhLv: 80,                          // CS nhanh (Phó bản) tới cấp này rồi chạy Dã Tẩu tới khi đủ cấp CS (mọi mốc CS); 0 = cấp cần CS − 10
+    csNhanhSauDt: true,                     // CS nhanh xong (đủ cấp dừng) → chế độ Nhiệm Vụ (Dã Tẩu, nhiều kinh nghiệm) tới khi đủ cấp CS
+    pbGiuLuot: true,                        // đang dùng CS nhanh: giữ lượt Phó bản trong ngày (vượt hết lượt là nút PB khóa, CS nhanh không vào được) – tới gần 24 giờ mới đi cho kịp trước khi qua ngày
+    csNhanhPb: 'hsl',                       // PB dùng cho CS nhanh (mặc định cao nhất Hoa Sơn 190 – nhiều kinh nghiệm nhất); thua 5 lần/10 phút mới tạm xuống 1 bậc
     tuCongDiem: false,                      // bật "Tự cộng điểm tiềm năng và võ công" (Trợ Thủ của game)
+    tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0,   // tnDuDo: cộng đủ yêu cầu (sức mạnh / thân pháp…) của đồ đang mặc trước
+      // tự đặt tiềm năng: số điểm mỗi cấp cho Sức mạnh / Thân pháp / Sinh khí / Nội công (chia theo tỉ lệ)
+    skTheoBang: false,                      // kỹ năng: lưu bảng kỹ năng lúc đủ cấp CS, sau CS cộng lại theo bảng đó
+    tuDangNhapLai: true,                    // bị ngắt kết nối (đăng nhập nơi khác / máy chủ ngắt) → tự bấm "Tải lại & Đăng nhập lại" sau 1 phút
     hkMaxPhut: 0,                           // đánh Boss HK tối đa N phút (0 = không giới hạn)                       // tạm tắt "Tự lên ngựa khi di chuyển" của game lúc đánh Boss HK / Boss TG / Boss tuần / Tông Sư                         // chống kẹt: đứng ở bãi lâu không hạ được quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
   };
@@ -145,10 +152,33 @@
     var s = S(), h = cfg.thapTu | 0, TL = g('TOWER_LV') || 10;
     return h > 0 && vn().getUTCHours() >= h && !done('thap') && s && (s.lvl | 0) >= TL;
   }
+  function csnDtPhase() { var s = S(); return !!(cfg.csNhanh && cfg.csNhanhSauDt !== false && s && rebOf(s) > 0 && (s.lvl | 0) >= csnLv() && (s.lvl | 0) < csReqLv(rebOf(s))); }
+  function mainMode() { return csnDtPhase() ? 'quest' : cfg.main; }   // sau CS nhanh, còn chờ đủ cấp CS → Dã Tẩu (chế độ Nhiệm Vụ)
+  async function dtTogSync() {                // giai đoạn Dã Tẩu sau CS nhanh: bật "Dã Tẩu tự trả / nhận" + "Tự dùng Lệnh Bài Dã Tẩu khi hết lượt" (1 lệnh = +20 nhiệm vụ)
+    if (!csnDtPhase()) return;
+    var s = S(), key = rebOf(s) + ':' + vnDay(); if (A.dtTogKey === key || Date.now() - (A.dtTogT || 0) < 60e3) return; A.dtTogT = Date.now();
+    var a = await ttSet('#tDt', true), b = await ttSet('#tLdt', true);
+    if (a && b) { A.dtTogKey = key; log('[Dã Tẩu] Bật "Dã Tẩu tự trả / nhận" + "Tự dùng Lệnh Bài Dã Tẩu khi hết lượt" (còn ' + ((s.mats && s.mats.misc && s.mats.misc.ldt) | 0) + ' lệnh)'); }
+  }
   async function goMain(why) {
     if (thapWant()) { A.thapRun = true; return setMode('tower', 'tới giờ Leo Tháp'); }
-    if (cfg.main === 'farm') return goFarm(why);
-    return setMode(cfg.main, why);
+    var mm = mainMode();
+    if (mm === 'farm') return goFarm(why);
+    if (mm !== cfg.main && A.mmLog !== mm) { A.mmLog = mm; log('[CS nhanh] Đủ cấp dừng → chạy Nhiệm Vụ / Dã Tẩu tới khi đủ cấp Chuyển Sinh'); }
+    return setMode(mm, why);
+  }
+  // Phó bản hằng ngày khi đang CS nhanh: để dành lượt, đi muộn cho kịp xong trước 24 giờ (qua ngày game làm mới lượt)
+  function pbNeedSec() {
+    var s = S(); if (!s) return 0; var L = g('DUNGEONS') || [], dg = s.dg || {}, runs = dg.day === vnDay() ? (dg.runs || {}) : {};
+    var reb = rebOf(s), R = g('R'), skip = (R && R.dgSkip) || {}, sec = 0;
+    DG.forEach(function (d) { if ((reb > 0 || (s.lvl | 0) >= d[1]) && !skip[d[0]]) { var dd = L.filter(function (x) { return x.id === d[0]; })[0]; sec += Math.max(0, 2 - (runs[d[0]] | 0)) * (((dd && dd.limit) | 0 || 300) + 40); } });
+    return sec;
+  }
+  function pbDue() { return !!(cfg.pb && cfg.csNhanh && cfg.pbGiuLuot !== false && !done('pb') && pbLeft() > 0 && pbTimeOk()); }   // tới giờ đi Phó bản hằng ngày (ưu tiên hơn CS nhanh)
+  function pbTimeOk() {
+    if (!(cfg.csNhanh && cfg.pbGiuLuot !== false)) return true;
+    var d = vn(), left = 24 * 3600 - (d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds());
+    return left <= pbNeedSec() * 1.5 + 20 * 60;          // dư 50% + 20 phút cho Boss HK / Lửa Trại 21 giờ chen ngang
   }
 
   function bodyBtns(re) { return Array.prototype.filter.call(document.querySelectorAll('#mBody button'), function (x) { return vis(x) && !x.disabled && !x.closest('#actTabs') && re.test(txt(x)); }); }
@@ -311,26 +341,143 @@
     if (opened) { var b2 = $('#u20tt'); if (b2) { b2.click(); await sl(300); } }
     return c.checked === on;
   }
+  function ownPts() { return !!(cfg.tnTuDat || cfg.skTheoBang); }
   async function ptsSync() {
-    var s = S(); if (!cfg.tuCongDiem || !s || s.autoPts === true) return;
+    var s = S(); if (!s) return;
+    var want = ownPts() ? false : cfg.tuCongDiem ? true : null;      // tự đặt → tắt ô tự cộng của game (không cộng chồng)
+    if (want === null || (s.autoPts === true) === want) return;
     if (Date.now() - (A.ptsT || 0) < 60e3) return; A.ptsT = Date.now();
-    if (await ttSet('#tPts', true)) log('[Điểm] Bật "Tự cộng điểm tiềm năng và võ công" của game (cộng mỗi lần lên cấp)');
+    if (await ttSet('#tPts', want)) log(want ? '[Điểm] Bật "Tự cộng điểm tiềm năng và võ công" của game (cộng mỗi lần lên cấp)' : '[Điểm] Tắt "Tự cộng điểm" của game – auto cộng theo bảng của bạn');
+  }
+  // ---------- Cộng điểm theo bảng của bạn (bấm nút + của game) ----------
+  var TN_K = ['str', 'dex', 'vit', 'eng'], TN_N = { str: 'Sức mạnh', dex: 'Thân pháp', vit: 'Sinh khí', eng: 'Nội công' };
+  function skBangKey() { var s = S(); return 'vlhb_skBang_' + (s ? s.name : ''); }
+  function skBang() { try { return JSON.parse(localStorage.getItem(skBangKey()) || 'null'); } catch (e) { return null; } }
+  function skDesc(sk) { var T = g('SK') || {}; return Object.keys(sk || {}).filter(function (k) { return sk[k] > 0; }).sort(function (a, b) { return sk[b] - sk[a]; }).map(function (k) { return ((T[k] && T[k].n) || k) + ' ' + sk[k]; }).join(' · '); }
+  function skSnap(why) {
+    try {
+      if (!cfg.skTheoBang) return; var s = S(); if (!s || !s.sk) return;
+      var o = { sk: Object.assign({}, s.sk), main: s.main, attr: Object.assign({}, s.attr || {}), lvl: s.lvl | 0, cs: rebOf(s), t: Date.now() };
+      localStorage.setItem(skBangKey(), JSON.stringify(o));
+      log('[Kỹ năng] Lưu bảng kỹ năng lúc cấp ' + o.lvl + ' CS' + o.cs + (why ? ' (' + why + ')' : '') + ': ' + skDesc(o.sk));
+    } catch (e) {}
+  }
+  async function tabGo(t) { var b = $('#tabs [data-t="' + t + '"]'); if (!b) return false; if (!/\bon\b/.test(b.className)) { b.click(); await sl(600); } return true; }
+  function tabNow() { var b = $('#tabs [data-t].on'); return b ? b.dataset.t : ''; }
+  async function tnSpend() {
+    var s = S(); if (!cfg.tnTuDat || !s || !(s.attrPts > 0) || !s.attr) return 0;
+    var w = [+cfg.tnStr || 0, +cfg.tnDex || 0, +cfg.tnVit || 0, +cfg.tnEng || 0], sw = w[0] + w[1] + w[2] + w[3];
+    if (sw <= 0) return 0;
+    await closeModal();
+    if (!(await tabGo('char'))) return 0;
+    var add = { str: 0, dex: 0, vit: 0, eng: 0 }, n = 0, guard = 0;
+    var RQ = g('ATTR_REQ') || { 32: 'str', 33: 'dex', 34: 'vit', 35: 'eng' };
+    function gearNeed() {                                  // còn thiếu bao nhiêu điểm để đủ yêu cầu đồ đang mặc (heroStart: chỉ số gốc của phái – hàm đọc dữ liệu)
+      var out = null; if (cfg.tnDuDo === false) return out;
+      var hs = {}; try { var f = g('heroStart'); hs = (typeof f === 'function' && f()) || {}; } catch (e) { hs = {}; }
+      var eq = S().eq || {}, at = S().attr;
+      Object.keys(eq).forEach(function (slot) { var it = eq[slot]; (it && it.req || []).forEach(function (r) { var k = RQ[r[0]]; if (!k) return; var d = (r[1] | 0) - ((hs[k] | 0) + (at[k] | 0)); if (d > 0) { out = out || {}; out[k] = Math.max(out[k] || 0, d); } }); });
+      return out;
+    }
+    // tính trước cả cục: đủ yêu cầu đồ → phần còn lại theo tỉ lệ; rồi mỗi chỉ số bấm + 1 lần, ghi số điểm vào ô, bấm "Cộng"
+    var sim = Object.assign({}, S().attr), pts = S().attrPts | 0, plan = { str: 0, dex: 0, vit: 0, eng: 0 };
+    var hs = {}; try { var hf = g('heroStart'); hs = (typeof hf === 'function' && hf()) || {}; } catch (e) { hs = {}; }
+    var need = {}; if (cfg.tnDuDo !== false) { var eq = S().eq || {}; Object.keys(eq).forEach(function (slot) { var it = eq[slot]; (it && it.req || []).forEach(function (r) { var k = RQ[r[0]]; if (k) need[k] = Math.max(need[k] || 0, (r[1] | 0) - (hs[k] | 0)); }); }); }
+    TN_K.forEach(function (k) { var d = Math.min(pts, Math.max(0, (need[k] | 0) - (sim[k] | 0))); if (d > 0) { plan[k] += d; sim[k] += d; pts -= d; } });
+    while (pts > 0 && guard++ < 100000) {
+      var tot = pts, best = null, bd = -Infinity; TN_K.forEach(function (k) { tot += sim[k] | 0; });
+      TN_K.forEach(function (k, i) { if (!w[i]) return; var d = tot * w[i] / sw - (sim[k] | 0); if (d > bd) { bd = d; best = k; } });
+      var step = Math.max(1, Math.floor(pts / 20)); plan[best] += step; sim[best] += step; pts -= step;
+    }
+    for (var ki = 0; ki < TN_K.length; ki++) {
+      var k = TN_K[ki], want = Math.min(plan[k], S().attrPts | 0); if (want <= 0) continue;
+      var b = $('button.plus[data-a="' + k + '"]'); if (!b || b.disabled) break;
+      var before = S().attrPts | 0; b.click(); await sl(500);
+      var inp = $('#apN'), ok = $('#apOk');
+      if (inp && ok) { inp.value = String(want); ok.click(); await sl(500); }
+      else if (before === (S().attrPts | 0)) { log('[Tiềm năng] Không thấy ô nhập số điểm sau khi bấm + ' + TN_N[k]); await closeModal(); break; }
+      var got = before - (S().attrPts | 0); if (got > 0) { add[k] += got; n += got; }
+      if (vis($('#modal'))) { var no = $('#apNo'); if (no) { no.click(); await sl(300); } }
+    }
+    if (n) log('[Tiềm năng] Cộng ' + n + ' điểm: ' + TN_K.filter(function (k) { return add[k]; }).map(function (k) { return TN_N[k] + ' +' + add[k]; }).join(', ') + ' → ' + TN_K.map(function (k) { return TN_N[k] + ' ' + (S().attr[k] | 0); }).join(' · '));
+    return n;
+  }
+  async function skSpend() {
+    var s = S(); if (!cfg.skTheoBang || !s || !(s.skPts > 0)) return 0;
+    var bang = skBang();
+    if (!bang || !bang.sk) { if (Date.now() - (A.skWarnT || 0) > 30 * 60e3) { A.skWarnT = Date.now(); log('[Kỹ năng] Chưa có bảng kỹ năng đã lưu – auto lưu lúc đủ cấp Chuyển Sinh; tới lúc đó điểm kỹ năng để nguyên cho bạn tự cộng'); } return 0; }
+    var T = g('SK') || {}, main = String(bang.main || '');
+    var order = Object.keys(bang.sk).filter(function (k) { return bang.sk[k] > 0; }).sort(function (a, b) {
+      return (b === main) - (a === main) || bang.sk[b] - bang.sk[a] || (((T[a] || {}).req | 0) - ((T[b] || {}).req | 0));
+    });
+    var lv0 = s.lvl | 0, pend = order.filter(function (k) { return ((s.sk || {})[k] | 0) < bang.sk[k] && ((T[k] || {}).req | 0) <= lv0; });
+    if (!pend.length) return 0;                            // bảng đã đủ / kỹ năng còn lại chưa tới cấp mở → để điểm chờ
+    await closeModal();
+    if (!(await tabGo('skill'))) return 0;
+    var n = 0, guard = 0, stuck = {}, got = {}, br0 = $('#t-skill .u2sktab.on');   // nhớ nhánh đang xem (Kiếm / Cầm…) để trả lại
+    while (S().skPts > 0 && guard++ < 600) {
+      var cur = S().sk || {}, lv = S().lvl | 0;
+      var id = order.filter(function (k) { return !stuck[k] && (cur[k] | 0) < bang.sk[k] && ((T[k] || {}).req | 0) <= lv; })[0];
+      if (!id) break;
+      var b = $('#t-skill .plus[data-id="' + id + '"]');
+      if (!b) { var brs = document.querySelectorAll('#t-skill .u2sktab'); for (var i = 0; i < brs.length && !b; i++) { brs[i].click(); await sl(300); b = $('#t-skill .plus[data-id="' + id + '"]'); } }
+      if (!b) { stuck[id] = 1; continue; }
+      var bp = S().skPts, bl = (S().sk || {})[id] | 0; b.click(); await sl(80);
+      if (((S().sk || {})[id] | 0) <= bl && S().skPts >= bp) { stuck[id] = 1; continue; }
+      got[id] = (got[id] || 0) + 1; n++;
+    }
+    var brNow = $('#t-skill .u2sktab.on'); if (br0 && brNow && brNow.dataset.br !== br0.dataset.br) { var brBack = $('#t-skill .u2sktab[data-br="' + br0.dataset.br + '"]'); if (brBack) { brBack.click(); await sl(300); } }
+    if (n) log('[Kỹ năng] Cộng ' + n + ' điểm theo bảng: ' + Object.keys(got).map(function (k) { return ((T[k] && T[k].n) || k) + ' → ' + ((S().sk || {})[k] | 0); }).join(' · ') + (S().skPts > 0 ? ' (còn ' + S().skPts + ' điểm chờ lên cấp mở kỹ năng)' : ''));
+    return n;
+  }
+  function skPending() {
+    var s = S(), bang = skBang(); if (!s || !bang || !bang.sk) return false; var T = g('SK') || {};
+    return Object.keys(bang.sk).some(function (k) { return ((s.sk || {})[k] | 0) < bang.sk[k] && ((T[k] || {}).req | 0) <= (s.lvl | 0); });
+  }
+  async function ptsSpend(force) {
+    var s = S(); if (!ownPts() || !s) return;
+    var need = (cfg.tnTuDat && s.attrPts > 0) || (cfg.skTheoBang && s.skPts > 0 && skPending());
+    if (!need || userBusy()) return;
+    if (!force && Date.now() - (A.ptsSpT || 0) < 8e3) return; A.ptsSpT = Date.now();
+    var t0 = tabNow();
+    try { await tnSpend(); await skSpend(); } finally { if (t0 && tabNow() !== t0) await tabGo(t0); }
   }
 
   // ---------- CS nhanh: Phó bản cao nhất, tới ải cuối thì ra (game chỉ trừ lượt khi vượt qua) rồi vào lại ----------
-  var CSN = { fails: {}, id: '', selfOut: false, outBusy: false, enterFail: 0, n: 0, lv0: 0 };
+  var CSN = { fails: {}, id: '', selfOut: false, entered: false, outBusy: false, enterFail: 0, n: 0, lv0: 0 };
+  function csnGoodKey() { var s = S(); return 'vlhb_csnPb_' + (s ? s.name : ''); }
   function rebOf(s) { return (s && s.rw && s.rw.stat && s.rw.stat.reborn) | 0; }
-  function csnLv() { var v = cfg.csNhanhLv | 0; return v < 10 ? 90 : v; }
+  function csnLv() { var s = S(), need = csReqLv(rebOf(s)), v = cfg.csNhanhLv | 0; return v >= 10 ? Math.min(v, need - 1) : need - 10; }
   function csnOn() { var s = S(); return !!(cfg.csNhanh && s && rebOf(s) > 0 && (s.lvl | 0) < csnLv() && Date.now() > (A.csnPauseUntil || 0)); }
   function dgName(id) { var L = g('DUNGEONS') || [], d = L.filter(function (x) { return x.id === id; })[0]; return d ? d.n : id; }
+  function csnFailKey() { var s = S(); return 'vlhb_csnFails_' + (s ? s.name : ''); }
+  function csnLoadFails() { if (CSN.loaded) return; CSN.loaded = true; try { CSN.fails = JSON.parse(localStorage.getItem(csnFailKey()) || '{}') || {}; } catch (e) { CSN.fails = {}; } }
+  function csnFail(id) { csnLoadFails(); (CSN.fails[id] = CSN.fails[id] || []).push({ t: Date.now(), lv: S().lvl | 0 }); try { localStorage.setItem(csnFailKey(), JSON.stringify(CSN.fails)); } catch (e) {} }   // nhớ qua lần tải lại trang
+  function csnSave() { try { localStorage.setItem(csnFailKey(), JSON.stringify(CSN.fails)); } catch (e) {} }
+  function csnTot(s) { var J = g('J'), E = J && J.exp; if (!E || !s) return -1; var t = +s.xp || 0; for (var i = 0; i < (s.lvl | 0) - 1; i++) t += +E[i] || 0; return t; }   // tổng kinh nghiệm từ cấp 1
+  function csnRates() { csnLoadFails(); return (CSN.fails._rate = CSN.fails._rate || {}); }
+  function csnFresh(id, s, span) { var o = csnRates()[id]; return !!(o && o.reb === rebOf(s) && (s.lvl | 0) < o.lv + (span || 10)); }   // số đo còn dùng được trong N cấp
+  // đo tốc độ lên kinh nghiệm của lượt vừa rồi (tính cả lúc chết / ra vào), gọi trước mỗi lần vào lại
+  function csnMeasure() {
+    var m = CSN.run; CSN.run = null; if (!m) return;
+    var s = S(), dt = (Date.now() - m.t) / 1000; if (!s || dt < 3 || dt > 300 || rebOf(s) !== m.reb) return;
+    var tot = csnTot(s); if (tot < 0 || m.x < 0) return;
+    var r = Math.max(0, (tot - m.x) / dt), R = csnRates(), o = R[m.id];
+    R[m.id] = { r: (csnFresh(m.id, s) && o) ? o.r * 0.5 + r * 0.5 : r, lv: s.lvl | 0, reb: m.reb };
+    csnSave();
+  }
+  function fmtR(r) { return r >= 1e6 ? (r / 1e6).toFixed(1).replace('.', ',') + ' tr' : r >= 1e3 ? Math.round(r / 1e3) + 'k' : String(Math.round(r)); }
+  // chọn PB lên kinh nghiệm nhanh nhất (leo dốc): chạy PB có tốc độ đo được cao nhất; cứ lên 5 cấp thử lại 1 lượt PB cao hơn 1 bậc, 10 cấp thử PB thấp hơn 1 bậc
   function csnPick() {
-    var s = S(), now = Date.now(), reb = rebOf(s);
+    var s = S(), reb = rebOf(s), R = csnRates();
     var list = DG.filter(function (d) { return reb > 0 || (s.lvl | 0) >= d[1]; }).map(function (d) { return d[0]; });
-    for (var i = list.length - 1; i >= 0; i--) {
-      var f = (CSN.fails[list[i]] || []).filter(function (t) { return now - t < 15 * 60e3; }); CSN.fails[list[i]] = f;
-      if (f.length < 3) return list[i];
-    }
-    return list[0] || 'dvc';
+    var ti = list.indexOf(cfg.csNhanhPb || 'hsl'); if (ti < 0) ti = list.length - 1;
+    var bi = -1, best = -1, i;
+    for (i = 0; i <= ti; i++) if (csnFresh(list[i], s) && R[list[i]].r > best) { best = R[list[i]].r; bi = i; }
+    if (bi < 0) return list[ti] || 'dvc';                                  // chưa đo gì: bắt đầu từ PB đã chọn (cao nhất)
+    if (bi < ti && !csnFresh(list[bi + 1], s, 5)) return list[bi + 1];    // PB cao hơn 1 bậc: chưa đo / đo đã quá 5 cấp → thử 1 lượt
+    if (bi > 0 && !csnFresh(list[bi - 1], s, 10)) return list[bi - 1];    // PB thấp hơn 1 bậc: thử để so
+    return list[bi];
   }
   async function dgOut() {
     if (!(await openAct('Phó bản'))) { await closeModal(); return false; }
@@ -338,19 +485,30 @@
     await closeModal(); var R = g('R'); return !(R && R.dg);
   }
   async function csnEnter() {
+    csnMeasure(); var t0 = Date.now(), x0 = csnTot(S());
+    var s0 = S(); if (ownPts() && ((cfg.tnTuDat && s0.attrPts > 0) || (cfg.skTheoBang && s0.skPts > 0 && skPending()))) { await ptsSpend(true); }   // cộng điểm xong rồi mới vào PB
     var id = csnPick();
     await setMode('farm', 'CS nhanh');
     if (!(await openAct('Phó bản'))) { await closeModal(); return false; }
     var b = $('#mBody [data-dg="' + id + '"]');
     var ok = false;
-    if (b && vis(b) && !b.disabled) { b.click(); await sl(1800); var R = g('R'); ok = !!(R && R.dg && R.dg.id === id); }
+    var tmsg = '';
+    if (b && vis(b) && !b.disabled) { b.click(); for (var w8 = 0; w8 < 20 && !ok; w8++) { await sl(300); var R = g('R'); ok = !!(R && R.dg && R.dg.id === id); var tt = toastTxt(); if (tt) tmsg = tt; } }   // game hỏi máy chủ, có khi > 2 giây
+    if (!ok) { await sl(2000); var R2 = g('R'); ok = !!(R2 && R2.dg && R2.dg.id === id); var tt2 = toastTxt(); if (tt2) tmsg = tt2; }
     await closeModal();
     if (ok) {
-      var s = S(); CSN.id = id; CSN.n++; CSN.enterFail = 0; if (!CSN.lv0) CSN.lv0 = s.lvl | 0;
+      var s = S(), Rr = csnRates(); if (CSN.lastPick !== id) {
+        CSN.lastPick = id;
+        var cmp = DG.map(function (d) { return d[0]; }).filter(function (k) { return csnFresh(k, s); }).map(function (k) { return dgName(k) + ' ' + fmtR(Rr[k].r) + '/giây'; }).join(' · ');
+        log('[CS nhanh] Chọn ' + dgName(id) + (csnFresh(id, s) ? '' : ' (thử để đo tốc độ)') + (cmp ? ' – kinh nghiệm đo được: ' + cmp : ''));
+      }
+      CSN.run = { id: id, t: t0, x: x0, reb: rebOf(s) };
+      CSN.id = id; CSN.entered = true; CSN.selfOut = false; CSN.n++; CSN.enterFail = 0; if (!CSN.lv0) CSN.lv0 = s.lvl | 0;
       log('[CS nhanh] Lượt ' + CSN.n + ': vào ' + dgName(id) + ' (cấp ' + (s.lvl | 0) + ', đánh tới ải cuối thì ra – chưa vượt nên không mất lượt)');
     } else {
-      (CSN.fails[id] = CSN.fails[id] || []).push(Date.now()); CSN.enterFail++;
-      log('[CS nhanh] Không vào được ' + dgName(id) + (b ? ' (nút: ' + txt(b).slice(0, 30) + ')' : ' (không thấy nút)'));
+      csnFail(id); CSN.enterFail++;
+      var Rd = g('R'); if (Rd && Rd.deadT > 0) CSN.enterFail--;   // đang trọng thương: chờ hồi, không tính là lỗi
+      log('[CS nhanh] Không vào được ' + dgName(id) + (b ? ' (nút: ' + txt(b).slice(0, 30) + ')' : ' (không thấy nút)') + (tmsg ? ' · game báo: ' + tmsg : ''));
     }
     return ok;
   }
@@ -368,8 +526,13 @@
   function startAct(k, ms) { A.act = k; A.actT = Date.now(); A.actMax = ms || 0; }
   async function endAct(why) {
     var k = A.act; A.act = ''; A.actKey = '';
-    log('[Auto] Xong ' + k + (why ? ' (' + why + ')' : '') + ' → về chế độ chính');
     A.stT = Date.now(); A.stStep = 0;
+    if (k !== 'csn' && csnOn() && !pbDue() && !luaTraiOn()) {        // đang CS nhanh: xong boss / hoạt động → vào lại PB ngay, không đi bãi
+      log('[Auto] Xong ' + k + (why ? ' (' + why + ')' : '') + ' → quay lại CS nhanh');
+      CSN.selfOut = true; if (await csnEnter()) startAct('csn');
+      return;
+    }
+    log('[Auto] Xong ' + k + (why ? ' (' + why + ')' : '') + ' → về chế độ chính');
     await goMain('về chế độ chính');
   }
 
@@ -398,6 +561,7 @@
       var fn = g('doReborn'); if (typeof fn !== 'function') return;     // game không có hàm → để nhịp 5 s bấm giao diện
       if (Date.now() - CSW.tryT < 20e3) return;
       CSW.tryT = Date.now(); CSW.busy = true;
+      skSnap('trước khi Chuyển Sinh');
       var lv0 = s.lvl | 0, asked = false, oc = window.confirm;
       window.confirm = function (m) { if (/Chuyển sinh/i.test(String(m))) { asked = true; return true; } return oc.apply(window, arguments); };
       try { fn(); } catch (e) { log('[Chuyển Sinh] Lỗi khi chuyển sinh: ' + (e && e.message || e)); }
@@ -416,9 +580,9 @@
     var s = S(), reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, need = csReqLv(reb), lv0 = s.lvl | 0;
     if ((s.lvl | 0) < need) return false;
     if (!cfg.autoCs) { if (Date.now() - (A.csOffT || 0) > 30 * 60e3) { A.csOffT = Date.now(); log('[Chuyển Sinh] Đã đủ cấp ' + need + ' để lên CS ' + (reb + 1) + ' nhưng mục "Tự Chuyển Sinh" đang TẮT (bật trong Cài đặt)'); } return false; }
-    if (typeof g('doReborn') === 'function' && Date.now() - CSW.tryT < 90e3) return false;   // bộ canh 1 giây đang lo Chuyển Sinh
+    if (typeof g('doReborn') === 'function') return false;   // bộ canh 1 giây (csWatch) lo Chuyển Sinh – không bấm nút song song (tránh "Cần cấp 100 (hiện cấp 1)")
     if (Date.now() - A.csT < 60e3) return false;
-    A.csT = Date.now();
+    A.csT = Date.now(); skSnap('trước khi Chuyển Sinh');
     log('[Chuyển Sinh] Đủ cấp (' + s.lvl + '/' + need + ') → Chuyển Sinh lần ' + (reb + 1));
     await closeModal();
     var t = $('#tabs [data-t="char"]'); if (t) { t.click(); await sl(900); } else log('[Chuyển Sinh] Không thấy tab Nhân vật');
@@ -545,7 +709,7 @@
 
   // ---------- Dã Tẩu: bỏ nhiệm vụ nộp nhiều tiền vạn ----------
   // Game (khi bật "Tự trả / nhận") tự nộp tiền < 1 giây sau khi đủ tiền → canh riêng mỗi 0,4 giây.
-  // Đổi bằng hàm của nút "Đổi (1 LB)" (dtSwap: chỉ dùng khi còn Lệnh Bài, giữ chuỗi) hoặc nút "Đổi NV (10 vạn)" (dtSwapGold, giữ chuỗi). Không dùng "Hủy" (mất chuỗi).
+  // Đổi bằng hàm của nút "Đổi NV (10 vạn)" (dtSwapGold, giữ chuỗi – ưu tiên) hoặc nút "Đổi (1 LB)" (dtSwap: khi không đủ 10 vạn / nhiệm vụ ≤ 10 vạn, giữ chuỗi). Không dùng "Hủy" (mất chuỗi).
   var DTW = { t: 0, warnT: 0, inSwap: false, hist: [] };
   function dtGoldCheck(fromHook) {
     try {
@@ -562,8 +726,10 @@
       var vanStr = (Math.round(cost / 1000) / 10).toLocaleString('vi-VN') + ' vạn', ok = false, how = '';
       DTW.inSwap = true;
       try {
-        if (cfg.dtDoiLdt !== false && ldt > 0 && typeof swapL === 'function') { ok = !!swapL(); how = '1 Lệnh Bài (còn ' + (ldt - 1) + ')'; }
-        else if (typeof swapG === 'function' && cost > SWAP_GOLD && (s.gold || 0) >= SWAP_GOLD) { ok = !!swapG(); how = '10 vạn lượng'; }
+        // ưu tiên đổi bằng 10 vạn (rẻ hơn nộp, giữ Lệnh Bài để tăng lượt); nhiệm vụ ≤ 10 vạn hoặc không còn đủ 10 vạn thì mới dùng Lệnh Bài
+        var canG = typeof swapG === 'function' && cost > SWAP_GOLD && (s.gold || 0) >= SWAP_GOLD;
+        if (canG) { ok = !!swapG(); how = '10 vạn lượng (giữ Lệnh Bài)'; }
+        if (!ok && cfg.dtDoiLdt !== false && ldt > 0 && typeof swapL === 'function') { ok = !!swapL(); how = '1 Lệnh Bài (còn ' + (ldt - 1) + ')' + (cost > SWAP_GOLD ? ' – không đủ 10 vạn' : ''); }
       } finally { DTW.inSwap = false; }
       if (ok) { DTW.hist.push(now); log('[Dã Tẩu] Bỏ nhiệm vụ nộp ' + vanStr + ' → đổi bằng ' + how + ', giữ chuỗi'); dtGoldCheck(true); return; }   // nhiệm vụ mới lại là nộp tiền đắt → đổi tiếp ngay (tối đa 15 lần/phút)
       if (now - DTW.warnT > 30 * 60e3) { DTW.warnT = now; log('[Dã Tẩu] Nhiệm vụ nộp ' + vanStr + ' nhưng không đổi được (hết Lệnh Bài' + (cfg.dtDoiLdt === false ? ' / tắt dùng Lệnh Bài' : '') + ' và không đủ 10 vạn) – auto không hủy để giữ chuỗi'); }
@@ -572,9 +738,10 @@
   // Gắn ngay sau hàm giao nhiệm vụ mới của game (dtNew): nhiệm vụ nộp tiền đắt bị đổi trước khi game kịp tự nộp
   function dtHook() {
     try {
-      var f = g('dtNew'); if (typeof f !== 'function' || f.__vlhb) return;
+      var f = g('dtNew'); if (typeof f !== 'function' || f.__vlhb === VER) return;
+      while (f.__vlhb && typeof f.__orig === 'function') f = f.__orig;   // bỏ móc của bản auto cũ (nạp lại auto không tải lại trang) – móc cũ vẫn dùng cài đặt cũ
       var orig = f, h = function () { var r = orig.apply(this, arguments); if (!DTW.inSwap) dtGoldCheck(true); return r; };
-      h.__vlhb = true; h.__orig = orig;
+      h.__vlhb = VER; h.__orig = orig;
       window.dtNew = h;
     } catch (e) {}
   }
@@ -583,12 +750,12 @@
   function gwStrip(s) { return String(s || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(); }
   function gwVan(n) { return (Math.round(n / 1e3) / 10).toLocaleString('vi-VN') + ' vạn'; }
   function gwCat(t) {
-    if (/hút/i.test(t)) return 'Hút phôi';
+    if (/hút|rút \d+ món/i.test(t)) return 'Hút / rút phôi';
     if (/Dã Tẩu|nộp|Đổi nhiệm vụ/i.test(t)) return 'Dã Tẩu';
     if (/sửa|độ bền/i.test(t)) return 'Sửa đồ';
     if (/hợp|Huyền Tinh/i.test(t)) return 'Hợp Huyền Tinh';
     if (/cường hóa|cường hoá|khảm|ép|ghép|nâng cấp|luyện|tẩy|thức tỉnh|đúc/i.test(t)) return 'Cường hóa / ép đồ';
-    if (/gửi|kho|rương bang|quỹ/i.test(t)) return 'Gửi kho / bang';
+    if (/gửi|vào kho|rương bang|quỹ bang/i.test(t)) return 'Gửi kho / bang';
     if (/mua|thuốc|tiệm|cửa hàng/i.test(t)) return 'Mua đồ / thuốc';
     if (/tháp|làm mới|reset/i.test(t)) return 'Làm mới Tháp';
     return t ? 'Khác' : 'Không rõ';
@@ -612,7 +779,7 @@
       if (d < 0) { GW.acc += -d; if (!GW.accT) GW.accT = now; }
       if (GW.acc > 0 && now - GW.accT > 1500) {
         var msgs = GW.recent.map(function (x) { return x.m; });
-        var rel = msgs.filter(function (m) { return /lượng|vạn|mua|hút|hợp|sửa|bền|cường|khảm|ép|ghép|nâng|đổi|nộp|Dã Tẩu|gửi|tháp/i.test(m); });
+        var rel = msgs.filter(function (m) { return /lượng|vạn|mua|hút|rút|hợp|sửa|bền|cường|khảm|ép|ghép|nâng|đổi|nộp|Dã Tẩu|gửi|tháp/i.test(m); });
         var why = (rel.length ? rel : msgs).slice(-2).join(' | ').slice(0, 160);
         var cat = gwCat(why);
         GW.sum[cat] = (GW.sum[cat] || 0) + GW.acc;
@@ -636,10 +803,22 @@
     if (A.busy) return; A.busy = true;
     try {
       if (vis($('#vliKickOverlay')) || (g('NET') || {}).kicked) {
-        if (!A.kicked) { A.kicked = Date.now(); A.act = ''; log('[Auto] Tài khoản vừa đăng nhập ở nơi khác – auto dừng, không tự đăng nhập lại'); alertU('Bị đăng nhập nơi khác', 'Acc đã đăng nhập ở thiết bị khác, auto tạm dừng. Bấm Tải lại trong game để chơi tiếp ở đây.'); }
-        try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify({ x: { kicked: true }, actionStatus: 'Bị đăng nhập ở nơi khác' })); } catch (e) {}
+        var kNow = Date.now(), kWhy = kickReason();
+        if (!A.kicked) {
+          A.kicked = kNow; A.act = '';
+          var kh = kickHist(kNow); A.kickWait = cfg.tuDangNhapLai === false ? 0 : kickDelay(kh.length);
+          log('[Auto] Bị ngắt kết nối: ' + kWhy + (A.kickWait ? ' → tự đăng nhập lại sau ' + fmtWait(A.kickWait) + (kh.length > 1 ? ' (' + kh.length + ' lần trong 1 giờ)' : '') : ' – auto dừng (đang tắt "Tự đăng nhập lại")'));
+          alertU('Bị ngắt kết nối', kWhy + (A.kickWait ? ' – auto tự đăng nhập lại sau ' + fmtWait(A.kickWait) : ''));
+        }
+        try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify({ x: { kicked: true, kickWhy: kWhy }, actionStatus: 'Bị ngắt kết nối' + (A.kickWait ? ' – tự đăng nhập lại sau ' + fmtWait(Math.max(0, A.kicked + A.kickWait - kNow)) : '') })); } catch (e) {}
+        if (A.kickWait && kNow - A.kicked >= A.kickWait && !A.kickClicked) {
+          var kb = $('#vliKickReloadBtn');
+          if (kb && vis(kb)) { A.kickClicked = true; kickHist(kNow, true); log('[Auto] Tự đăng nhập lại (bấm "Tải lại & Đăng nhập lại")'); kb.click(); }
+          else if (kNow - A.kicked > A.kickWait + 30e3) { A.kickClicked = true; kickHist(kNow, true); log('[Auto] Không thấy nút Tải lại → tải lại trang để đăng nhập lại'); setTimeout(function () { try { location.reload(); } catch (e) {} }, 500); }
+        }
         return;
       }
+      A.kickClicked = false;
       A.kicked = 0;
       if (utStandby()) {
         utTele();
@@ -675,20 +854,22 @@
       // việc đang làm
       try { await rideSync(); } catch (eR) {}
       try { await ptsSync(); } catch (eP) {}
+      try { await ptsSpend(); } catch (eQ) {}
+      try { await dtTogSync(); } catch (eD) {}
       if (A.act) {
         if (A.act === 'bossHk') {
           if (!gbA) { A.hkKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; log('[Boss HK] Boss đã bị hạ → quay lại Lửa Trại'); } else { await endAct('Boss Hoàng Kim đã bị hạ / hết giờ'); return; } }
           else {
             var H = g('H'); if (H && Math.hypot(H.x - gbA.x, H.y - gbA.y) > 900 && now - A.actT > 10e3 && !userBusy()) { A.actT = now; var Rh = g('R'); log('[Boss HK] ' + (Rh && Rh.town && deathsIn(120e3) ? 'Bị hạ về thành' : 'Đang ở xa boss') + ' → dịch chuyển lại tới ' + gbA.name); await openAct('Boss Hoàng Kim'); var tb = $('#bGbTele'); if (tb) tb.click(); await sl(1200); await closeModal(); }
-            var hkWhy = hkGiveUp(gbA, now);
+            var hkWhy = hkGiveUp(gbA, now, ltOn);
             if (hkWhy) {
-              A.hkKey = A.actKey; log('[Boss HK] ' + hkWhy + ' → bỏ boss, về luyện công');
+              A.hkKey = A.actKey; log('[Boss HK] ' + hkWhy + ' → bỏ boss, ' + (ltOn ? 'quay lại Lửa Trại' : 'về luyện công'));
               if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('bỏ Boss Hoàng Kim (đánh không kịp)'); return; }
             } else { st('Đang đánh Boss Hoàng Kim ' + gbA.name + ' (' + Math.round(100 * gbA.hp / gbA.max) + '%)'); return; }
           }
         } else if (A.act === 'bossTg') {
           var Rb = g('R');
-          if (tgA && Rb && Rb.town && now - A.actT > 20e3 && deathsIn(120e3) >= 2) {
+          if (tgA && Rb && Rb.town && now - A.actT > (csnOn() ? 5e3 : 20e3) && deathsIn(120e3) >= (csnOn() ? 1 : 2)) {   // đang CS nhanh (cấp thấp): bị hạ 1 lần là bỏ, quay lại PB
             A.tgKey = A.actKey; A.tgDie = A.actKey; log('[Boss TG] Bị hạ gục liên tục ở ' + (tgA.zoneName || 'bãi boss') + ' – boss quá mạnh, bỏ qua lượt này');
             if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('bỏ Boss Thế Giới'); return; }
           } else if (tgA && Rb && Rb.town && now - A.actT > 8e3 && now - (A.tgTpT || 0) > 12e3 && !userBusy()) {
@@ -717,16 +898,16 @@
           if (CSN.outBusy) { st('CS nhanh: đang ra khỏi phó bản'); return; }
           if (!csnOn()) {
             if (inDg) await dgOut();
-            var sv = S(); log('[CS nhanh] Xong: ' + CSN.n + ' lượt, cấp ' + CSN.lv0 + ' → ' + (sv.lvl | 0)); CSN.n = 0; CSN.lv0 = 0;
+            var sv = S(); log('[CS nhanh] Xong: ' + CSN.n + ' lượt, cấp ' + CSN.lv0 + ' → ' + (sv.lvl | 0)); CSN.n = 0; CSN.lv0 = 0; CSN.run = null;
             await endAct('đạt cấp ' + csnLv()); return;
           }
-          if (hkNew() || ltWant) { if (inDg) await dgOut(); A.act = ''; log('[CS nhanh] Tạm dừng để ưu tiên ' + (hkNew() ? 'Boss Hoàng Kim' : 'Lửa Trại') + ', xong quay lại'); }
-          else if (inDg) { var dd = g('R').dg; st('CS nhanh: ' + dgName(dd.id) + ' ải ' + dd.room + '/' + ((dd.d && dd.d.rooms) || '?')); return; }
+          if (hkNew() || ltWant || pbDue()) { if (inDg) await dgOut(); A.act = ''; CSN.run = null; log('[CS nhanh] Tạm dừng để ưu tiên ' + (hkNew() ? 'Boss Hoàng Kim' : ltWant ? 'Lửa Trại' : 'Phó bản hằng ngày (cho kịp trước 24 giờ)') + ', xong quay lại'); }
+          else if (inDg && g('R') && g('R').dg) { var dd = g('R').dg; if (!CSN.entered && dd.kind === 'dg') { CSN.entered = true; CSN.id = dd.id; } st('CS nhanh: ' + dgName(dd.id) + ' ải ' + dd.room + '/' + ((dd.d && dd.d.rooms) || '?')); return; }
           else {
-            if (!CSN.selfOut) { (CSN.fails[CSN.id] = CSN.fails[CSN.id] || []).push(now); log('[CS nhanh] Bị hạ / hết giờ ở ' + dgName(CSN.id) + ' (không mất lượt) → vào lại' + ((CSN.fails[CSN.id] || []).length >= 3 ? ', thua 3 lần trong 15 phút nên xuống phó bản thấp hơn' : '')); }
-            CSN.selfOut = false;
+            if (CSN.entered && !CSN.selfOut) { csnFail(CSN.id); log('[CS nhanh] Bị hạ / hết giờ ở ' + dgName(CSN.id) + ' (không mất lượt) → vào lại'); }
+            CSN.selfOut = false; CSN.entered = false;
             if (userBusy()) { st('Bạn đang thao tác – auto tạm chờ'); return; }
-            if (!(await csnEnter()) && CSN.enterFail >= 3) { A.csnPauseUntil = now + 10 * 60e3; CSN.enterFail = 0; await endAct('CS nhanh: 3 lần không vào được phó bản, thử lại sau 10 phút'); }
+            if (!(await csnEnter()) && CSN.enterFail >= 3) { A.csnPauseUntil = now + 60e3; CSN.enterFail = 0; await endAct('CS nhanh: 3 lần không vào được phó bản, thử lại sau 1 phút'); }
             return;
           }
         } else if (A.act === 'bossTuan' || A.act === 'tongSu') {
@@ -774,14 +955,14 @@
       if (await taskTongSu()) return;
       if (await taskBossTuan()) return;
       // 5b) CS nhanh (sau Chuyển Sinh, cấp còn thấp)
-      if (csnOn() && !inDg) {
+      if (csnOn() && !inDg && !pbDue()) {
         CSN.selfOut = true;
         if (await csnEnter()) { startAct('csn'); return; }
-        if (CSN.enterFail >= 3) { A.csnPauseUntil = now + 10 * 60e3; CSN.enterFail = 0; log('[CS nhanh] 3 lần không vào được phó bản → thử lại sau 10 phút'); }
+        if (CSN.enterFail >= 3) { A.csnPauseUntil = now + 60e3; CSN.enterFail = 0; log('[CS nhanh] 3 lần không vào được phó bản → thử lại sau 1 phút'); }
         return;
       }
       // 6) Phó bản
-      if (cfg.pb && !done('pb') && pbLeft() > 0 && s.mode !== 'tower') {
+      if (cfg.pb && !done('pb') && pbLeft() > 0 && s.mode !== 'tower' && (!csnOn() || pbDue()) && pbTimeOk()) {
         await setMode('dg', 'đi phó bản'); startAct('pb'); log('[Phó bản] Bắt đầu – còn ' + pbLeft() + ' lượt'); return;
       }
       // 7) Leo Tháp theo giờ (Luyện công tới giờ thapTu rồi Leo Tháp tới khi gục)
@@ -825,8 +1006,20 @@
     return true;
   }
 
+  // ---------- Bị ngắt kết nối (đăng nhập nơi khác / máy chủ báo tốc độ bất thường …): tự đăng nhập lại, chờ lâu dần nếu bị ngắt liên tục ----------
+  function kickReason() { var o = $('#vliKickOverlay'); var p = o && o.querySelector('p'); var h = o && o.querySelector('h3'); var t = txt(p) || txt(h) || 'tài khoản đăng nhập ở nơi khác'; return t.slice(0, 200); }
+  function kickHist(now, add) {   // các lần tự đăng nhập lại trong 1 giờ qua (lưu qua lần tải lại trang)
+    var a = []; try { a = JSON.parse(localStorage.getItem('vlhb_kickRe') || '[]') || []; } catch (e) {}
+    a = a.filter(function (t) { return now - t < 3600e3; }); if (add) a.push(now);
+    try { localStorage.setItem('vlhb_kickRe', JSON.stringify(a)); } catch (e) {}
+    return a;
+  }
+  function kickDelay() { return 60e3; }   // luôn chờ 1 phút rồi đăng nhập lại (chủ acc: tự chơi máy khác thì đã tắt acc ở máy này)
+  function fmtWait(ms) { return ms >= 60e3 ? Math.round(ms / 60e3) + ' phút' : Math.round(ms / 1e3) + ' giây'; }
+
   // ---------- Boss HK: tự bỏ khi đánh không kịp (boss riêng của nhân vật, 25 phút, hết giờ chưa hạ = không thưởng) ----------
-  function hkGiveUp(b, now) {
+  // lt = đang giờ Lửa Trại: đánh ~1 phút để đo, tính kịp hạ trong 10 phút thì đánh tiếp, không thì bỏ; quá 11 phút vẫn chưa hạ thì bỏ (đỡ mất giờ Lửa Trại)
+  function hkGiveUp(b, now, lt) {
     if (cfg.hkBo === false) return '';
     var key = A.actKey || ('hk' + (b.spawnTime || b.name));
     if (!A.hkS || A.hkS.key !== key) A.hkS = { key: key, t0: now, smp: [], zeroT: 0 };
@@ -835,15 +1028,17 @@
     var mins = Math.round((now - H.t0) / 60e3);
     var maxM = cfg.hkMaxPhut | 0;
     if (maxM > 0 && now - H.t0 > maxM * 60e3) return b.name + ' còn ' + Math.round(pct * 100) + '% sau ' + mins + ' phút (giới hạn ' + maxM + ' phút)';
-    if (now - H.t0 < 120e3) return '';                                      // đo 2 phút đầu
-    if (now - (H.lastJudge || 0) < 60e3) return '';                          // tính lại mỗi phút
+    if (lt && now - H.t0 > 11 * 60e3) return b.name + ' còn ' + Math.round(pct * 100) + '% sau 11 phút (đang giờ Lửa Trại)';
+    if (now - H.t0 < (lt ? 60e3 : 120e3)) return '';                        // đo 2 phút đầu (giờ Lửa Trại: 1 phút)
+    if (now - (H.lastJudge || 0) < (lt ? 30e3 : 60e3)) return '';            // tính lại mỗi phút (giờ Lửa Trại: 30 giây)
     H.lastJudge = now;
     var o = H.smp[0], dt = now - o.t, d = o.p - pct;
     var dur = (g('GOLD_BOSS_DURATION') || 1500) * 1000;
     var expT = b.expireT || (b.spawnTime ? b.spawnTime + dur : 0), left = expT ? expT - now : 0;
     if (b.invulT > 0) return '';                                             // đang pha bất tử: không tính
-    if (dt < 60e3) return '';
+    if (dt < (lt ? 45e3 : 60e3)) return '';
     if (d <= 0.001) {                                                       // không trừ được máu (hoặc boss hồi máu)
+      if (lt) return b.name + ' còn ' + Math.round(pct * 100) + '%, 1 phút không trừ được máu (đang giờ Lửa Trại)';
       if (!H.zeroT) H.zeroT = now;
       return now - H.zeroT > 180e3 ? b.name + ' còn ' + Math.round(pct * 100) + '%, 3 phút không trừ được máu' : '';
     }
@@ -851,6 +1046,7 @@
     var rate = d / dt;                                                      // phần máu / ms
     var extra = (!b.invul50Done && pct > 0.5 ? 0.12 : 0) + (!b.invul20Done && pct > 0.2 ? 0.12 : 0);   // pha bất tử + hồi máu ở 50% / 20%
     var need = (pct + extra) / rate + (extra > 0.13 ? 60e3 : extra > 0 ? 30e3 : 0);
+    if (lt && (now - H.t0) + need > 10 * 60e3) return b.name + ' còn ' + Math.round(pct * 100) + '%, cần ~' + Math.ceil(need / 60e3) + ' phút nữa (quá 10 phút) – đang giờ Lửa Trại';
     if (left > 0 && need > left) return b.name + ' còn ' + Math.round(pct * 100) + '%, cần ~' + Math.ceil(need / 60e3) + ' phút nữa mới hạ được nhưng boss chỉ còn ' + Math.max(0, Math.floor(left / 60e3)) + ' phút';
     return '';
   }

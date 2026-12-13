@@ -103,6 +103,10 @@ fun AutoConfigDialog(
     var thapTuText by remember(tabIndex) { mutableStateOf(currentConfig.thapTu.toString()) }
     var hkMaxText by remember(tabIndex) { mutableStateOf(currentConfig.hkMaxPhut.toString()) }
     var csnLvText by remember(tabIndex) { mutableStateOf(currentConfig.csNhanhLv.toString()) }
+    var tnStrText by remember(tabIndex) { mutableStateOf(currentConfig.tnStr.toString()) }
+    var tnDexText by remember(tabIndex) { mutableStateOf(currentConfig.tnDex.toString()) }
+    var tnVitText by remember(tabIndex) { mutableStateOf(currentConfig.tnVit.toString()) }
+    var tnEngText by remember(tabIndex) { mutableStateOf(currentConfig.tnEng.toString()) }
     var baiOpen by remember(tabIndex) { mutableStateOf(false) }
     var uyThacDenText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacDen.toString()) }
     var dtGoldMaxText by remember(tabIndex) { mutableStateOf(currentConfig.dtGoldMax.toString()) }
@@ -133,7 +137,11 @@ fun AutoConfigDialog(
         uyThacTu = parseClamped(uyThacTuText, 23),
         thapTu = parseClamped(thapTuText, 23),
         hkMaxPhut = parseClamped(hkMaxText, 25),
-        csNhanhLv = parseClamped(csnLvText, 300).coerceAtLeast(10),
+        csNhanhLv = parseClamped(csnLvText, 300),
+        tnStr = parseClamped(tnStrText, 5),
+        tnDex = parseClamped(tnDexText, 5),
+        tnVit = parseClamped(tnVitText, 5),
+        tnEng = parseClamped(tnEngText, 5),
         uyThacDen = parseClamped(uyThacDenText, 23),
         dtGoldMax = parseClamped(dtGoldMaxText, 100_000)
     )
@@ -303,6 +311,7 @@ fun AutoConfigDialog(
                         AutoCheckRow("🧲 Chống kẹt: đứng yên 45 giây không có quái gần / 2 phút không hạ quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang", draft.chongKet, "hb_chongKet") { draft = draft.copy(chongKet = it) }
                         AutoCheckRow("🐎 Tắt Tự lên ngựa khi đánh Boss (đỡ lên/xuống ngựa liên tục, trễ chiêu)", draft.bossNoRide, "hb_bossNoRide") { draft = draft.copy(bossNoRide = it) }
                         AutoCheckRow("⏱ Tự bỏ Boss HK khi đánh không kịp hạ trước khi boss biến mất (25 phút)", draft.hkBo, "hb_hkBo") { draft = draft.copy(hkBo = it) }
+                        AutoCheckRow("🔁 Tự đăng nhập lại khi bị ngắt kết nối (chờ 1 phút)", draft.tuDangNhapLai, "hb_tuDangNhapLai") { draft = draft.copy(tuDangNhapLai = it) }
                         AutoNumberRow("Đánh Boss HK tối đa (0 = không giới hạn)", hkMaxText, "phút", 25, "hb_hkMax") { hkMaxText = it }
                     }
                     HbSection("Theo giờ – ưu tiên cao nhất") {
@@ -357,7 +366,16 @@ fun AutoConfigDialog(
                     }
                     HbSection("Chuyển Sinh & khác") {
                         AutoCheckRow("⚡ CS nhanh: sau Chuyển Sinh vào Phó bản cao nhất, tới ải cuối thì ra (chưa vượt = không mất lượt), vào lại tới cấp bên dưới rồi về chế độ chính", draft.csNhanh, "hb_csNhanh") { draft = draft.copy(csNhanh = it) }
-                        AutoNumberRow("CS nhanh tới cấp", csnLvText, "cấp", 300, "hb_csNhanhLv") { csnLvText = it }
+                        AutoCheckRow("📜 CS nhanh xong → chạy Dã Tẩu tới khi đủ cấp CS", draft.csNhanhSauDt, "hb_csNhanhSauDt") { draft = draft.copy(csNhanhSauDt = it) }
+                        AutoCheckRow("🗓 Giữ lượt Phó bản cho CS nhanh, đi PB hằng ngày sát 24 giờ (tự tính giờ cho kịp)", draft.pbGiuLuot, "hb_pbGiuLuot") { draft = draft.copy(pbGiuLuot = it) }
+                        AutoNumberRow("CS nhanh (Phó bản) tới cấp – rồi Dã Tẩu tới khi đủ cấp CS (0 = cấp CS − 10)", csnLvText, "cấp", 300, "hb_csNhanhLv") { csnLvText = it }
+                        AutoCheckRow("🎯 Tiềm năng tự đặt – mỗi cấp cộng (game cho 5 điểm/cấp, sau CS chia cả cục theo tỉ lệ; tắt Tự cộng của game)", draft.tnTuDat, "hb_tnTuDat") { draft = draft.copy(tnTuDat = it) }
+                        AutoCheckRow("👕 Cộng đủ yêu cầu đồ đang mặc trước (sức mạnh / thân pháp…), còn lại chia theo tỉ lệ", draft.tnDuDo, "hb_tnDuDo") { draft = draft.copy(tnDuDo = it) }
+                        AutoNumberRow("Sức mạnh / cấp", tnStrText, "điểm", 5, "hb_tnStr") { tnStrText = it }
+                        AutoNumberRow("Thân pháp / cấp", tnDexText, "điểm", 5, "hb_tnDex") { tnDexText = it }
+                        AutoNumberRow("Sinh khí / cấp", tnVitText, "điểm", 5, "hb_tnVit") { tnVitText = it }
+                        AutoNumberRow("Nội công / cấp", tnEngText, "điểm", 5, "hb_tnEng") { tnEngText = it }
+                        AutoCheckRow("📋 Kỹ năng theo bảng – lưu bảng kỹ năng lúc đủ cấp CS, sau CS cộng lại đúng bảng đó", draft.skTheoBang, "hb_skTheoBang") { draft = draft.copy(skTheoBang = it) }
                         AutoCheckRow("➕ Tự cộng điểm tiềm năng và võ công (ô trong Trợ Thủ của game)", draft.tuCongDiem, "hb_tuCongDiem") { draft = draft.copy(tuCongDiem = it) }
                         AutoCheckRow("Tự Chuyển Sinh khi đủ cấp (CS1–10: 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300)", draft.autoCs, "hb_autoCs") { draft = draft.copy(autoCs = it) }
                         AutoNumberRow("Tạm dừng khi bạn tự bấm trong game", pauseSecText, "giây", 600, "hb_pauseSec") { pauseSecText = it }
