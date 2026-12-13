@@ -312,6 +312,12 @@ fun AutoConfigDialog(
                         AutoCheckRow("🐎 Tắt Tự lên ngựa khi đánh Boss (đỡ lên/xuống ngựa liên tục, trễ chiêu)", draft.bossNoRide, "hb_bossNoRide") { draft = draft.copy(bossNoRide = it) }
                         AutoCheckRow("⏱ Tự bỏ Boss HK khi đánh không kịp hạ trước khi boss biến mất (25 phút)", draft.hkBo, "hb_hkBo") { draft = draft.copy(hkBo = it) }
                         AutoCheckRow("🔁 Tự đăng nhập lại khi bị ngắt kết nối (chờ 1 phút)", draft.tuDangNhapLai, "hb_tuDangNhapLai") { draft = draft.copy(tuDangNhapLai = it) }
+                        AutoCheckRow("🔄 Luôn tắt \"Xoay chiêu\" của Trợ Thủ", draft.tatXoayChieu, "hb_tatXoayChieu") { draft = draft.copy(tatXoayChieu = it) }
+                        AutoCheckRow("💀 Tự PK (Đồ Sát) người chơi cùng bản đồ khi luyện công / Nhiệm Vụ (cần cấp 80 hoặc đã CS; tăng điểm PK)", draft.pkAuto, "hb_pkAuto") { draft = draft.copy(pkAuto = it) }
+                        if (draft.pkAuto) {
+                            AutoTextRow("Không PK người có tên bắt đầu bằng (cách nhau dấu phẩy)", draft.pkBoQua, "VD: Age", "hb_pkBoQua") { draft = draft.copy(pkBoQua = it) }
+                            AutoCheckRow("🛡 Chỉ PK người yếu hơn (CS thấp hơn, cùng CS thì cấp không cao hơn)", draft.pkChiYeu, "hb_pkChiYeu") { draft = draft.copy(pkChiYeu = it) }
+                        }
                         AutoNumberRow("Đánh Boss HK tối đa (0 = không giới hạn)", hkMaxText, "phút", 25, "hb_hkMax") { hkMaxText = it }
                     }
                     HbSection("Theo giờ – ưu tiên cao nhất") {

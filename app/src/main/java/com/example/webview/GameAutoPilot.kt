@@ -148,6 +148,10 @@ data class AutoConfig(
     val bossNoRide: Boolean = true,
     val hkBo: Boolean = true,
     val tuDangNhapLai: Boolean = true,
+    val tatXoayChieu: Boolean = true,
+    val pkAuto: Boolean = false,
+    val pkBoQua: String = "Age",
+    val pkChiYeu: Boolean = true,
     val hkMaxPhut: Int = 0,
     val csNhanh: Boolean = false,
     val csNhanhSauDt: Boolean = true,
@@ -205,6 +209,10 @@ data class AutoConfig(
         o.put("bossNoRide", bossNoRide)
         o.put("hkBo", hkBo)
         o.put("tuDangNhapLai", tuDangNhapLai)
+        o.put("tatXoayChieu", tatXoayChieu)
+        o.put("pkAuto", pkAuto)
+        o.put("pkBoQua", pkBoQua.trim())
+        o.put("pkChiYeu", pkChiYeu)
         o.put("hkMaxPhut", hkMaxPhut.coerceIn(0, 25))
         o.put("csNhanh", csNhanh)
         o.put("csNhanhSauDt", csNhanhSauDt)
@@ -663,6 +671,10 @@ data class AutoConfig(
                 bossNoRide = o.optBoolean("bossNoRide", DEF.bossNoRide),
                 hkBo = o.optBoolean("hkBo", DEF.hkBo),
                 tuDangNhapLai = o.optBoolean("tuDangNhapLai", DEF.tuDangNhapLai),
+                tatXoayChieu = o.optBoolean("tatXoayChieu", DEF.tatXoayChieu),
+                pkAuto = o.optBoolean("pkAuto", DEF.pkAuto),
+                pkBoQua = o.optString("pkBoQua", DEF.pkBoQua).trim(),
+                pkChiYeu = o.optBoolean("pkChiYeu", DEF.pkChiYeu),
                 hkMaxPhut = o.optInt("hkMaxPhut", DEF.hkMaxPhut).coerceIn(0, 25),
                 csNhanh = o.optBoolean("csNhanh", DEF.csNhanh),
                 csNhanhSauDt = o.optBoolean("csNhanhSauDt", DEF.csNhanhSauDt),

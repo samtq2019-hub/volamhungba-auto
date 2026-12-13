@@ -42,6 +42,10 @@
     tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0,   // tnDuDo: cộng đủ yêu cầu (sức mạnh / thân pháp…) của đồ đang mặc trước
       // tự đặt tiềm năng: số điểm mỗi cấp cho Sức mạnh / Thân pháp / Sinh khí / Nội công (chia theo tỉ lệ)
     skTheoBang: false,                      // kỹ năng: lưu bảng kỹ năng lúc đủ cấp CS, sau CS cộng lại theo bảng đó
+    tatXoayChieu: true,                     // luôn tắt ô "Xoay chiêu" của Trợ Thủ (#tRot)
+    pkAuto: false,                          // tự bật PK (Đồ Sát) và đánh người chơi khác cùng bản đồ khi đang luyện công / Nhiệm Vụ
+    pkBoQua: 'Age',
+    pkChiYeu: true,                         // chỉ PK người Chuyển Sinh thấp hơn mình (cùng CS thì cấp không cao hơn) – thử thật 13/12: CS5 đánh CS20–41 thua cả 5 trận                         // không đánh người có tên BẮT ĐẦU bằng các chữ này (cách nhau dấu phẩy), cùng tổ đội cũng không đánh
     tuDangNhapLai: true,                    // bị ngắt kết nối (đăng nhập nơi khác / máy chủ ngắt) → tự bấm "Tải lại & Đăng nhập lại" sau 1 phút
     hkMaxPhut: 0,                           // đánh Boss HK tối đa N phút (0 = không giới hạn)                       // tạm tắt "Tự lên ngựa khi di chuyển" của game lúc đánh Boss HK / Boss TG / Boss tuần / Tông Sư                         // chống kẹt: đứng ở bãi lâu không hạ được quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
@@ -349,6 +353,12 @@
     if (Date.now() - (A.ptsT || 0) < 60e3) return; A.ptsT = Date.now();
     if (await ttSet('#tPts', want)) log(want ? '[Điểm] Bật "Tự cộng điểm tiềm năng và võ công" của game (cộng mỗi lần lên cấp)' : '[Điểm] Tắt "Tự cộng điểm" của game – auto cộng theo bảng của bạn');
   }
+  // Tắt "Xoay chiêu" của Trợ Thủ (#tRot, S.rot) nếu bật tatXoayChieu
+  async function rotSync() {
+    var s = S(); if (!s || cfg.tatXoayChieu === false || s.rot !== true) return;
+    if (Date.now() - (A.rotT || 0) < 60e3) return; A.rotT = Date.now();
+    if (await ttSet('#tRot', false)) log('[Trợ Thủ] Tắt "Xoay chiêu"');
+  }
   // ---------- Cộng điểm theo bảng của bạn (bấm nút + của game) ----------
   var TN_K = ['str', 'dex', 'vit', 'eng'], TN_N = { str: 'Sức mạnh', dex: 'Thân pháp', vit: 'Sinh khí', eng: 'Nội công' };
   function skBangKey() { var s = S(); return 'vlhb_skBang_' + (s ? s.name : ''); }
@@ -470,8 +480,11 @@
   // chọn PB lên kinh nghiệm nhanh nhất (leo dốc): chạy PB có tốc độ đo được cao nhất; cứ lên 5 cấp thử lại 1 lượt PB cao hơn 1 bậc, 10 cấp thử PB thấp hơn 1 bậc
   function csnPick() {
     var s = S(), reb = rebOf(s), R = csnRates();
-    var list = DG.filter(function (d) { return reb > 0 || (s.lvl | 0) >= d[1]; }).map(function (d) { return d[0]; });
-    var ti = list.indexOf(cfg.csNhanhPb || 'hsl'); if (ti < 0) ti = list.length - 1;
+    var dgs = s.dg || {}, runs = dgs.day === vnDay() && dgs.runs || {};
+    var list = DG.filter(function (d) { return (reb > 0 || (s.lvl | 0) >= d[1]) && (runs[d[0]] | 0) < 2; }).map(function (d) { return d[0]; });   // PB đã vượt hết 2 lượt hôm nay thì nút khóa ("Hết lượt hôm nay") → bỏ
+    if (!list.length) return '';
+    var top = cfg.csNhanhPb || 'hsl', ti = list.indexOf(top);
+    if (ti < 0) { var allIds = DG.map(function (d) { return d[0]; }), tIdx = allIds.indexOf(top); ti = -1; list.forEach(function (id, k) { if (allIds.indexOf(id) <= tIdx) ti = k; }); if (ti < 0) ti = list.length - 1; }
     var bi = -1, best = -1, i;
     for (i = 0; i <= ti; i++) if (csnFresh(list[i], s) && R[list[i]].r > best) { best = R[list[i]].r; bi = i; }
     if (bi < 0) return list[ti] || 'dvc';                                  // chưa đo gì: bắt đầu từ PB đã chọn (cao nhất)
@@ -488,6 +501,7 @@
     csnMeasure(); var t0 = Date.now(), x0 = csnTot(S());
     var s0 = S(); if (ownPts() && ((cfg.tnTuDat && s0.attrPts > 0) || (cfg.skTheoBang && s0.skPts > 0 && skPending()))) { await ptsSpend(true); }   // cộng điểm xong rồi mới vào PB
     var id = csnPick();
+    if (!id) { A.csnPauseUntil = Date.now() + 30 * 60e3; log('[CS nhanh] Mọi phó bản đã hết lượt hôm nay → tạm dừng CS nhanh 30 phút, làm chế độ chính'); return false; }
     await setMode('farm', 'CS nhanh');
     if (!(await openAct('Phó bản'))) { await closeModal(); return false; }
     var b = $('#mBody [data-dg="' + id + '"]');
@@ -833,8 +847,9 @@
       if (!cfg.on) { st('Auto đang tắt'); return; }
       try { await taskParty(); } catch (e) {}
       var s = S(), R = g('R');
-      if (R && R.deadT > 0) { st('Nhân vật đang trọng thương – chờ'); return; }
+      if (R && R.deadT > 0) { pkAfterDeath(); st('Nhân vật đang trọng thương – chờ'); return; }
       var now = Date.now();
+      if (R && R.pvpMatch) { PKS.lastOpp = R.pvpMatch.oppUid; PKS.lastOppName = R.pvpMatch.oppName; PKS.matchT = now; st((R.pvpMatch.mode === 'kill' ? 'Đồ Sát' : 'Giao chiến') + ' với ' + (R.pvpMatch.oppName || 'người chơi')); return; }   // đang giao chiến: không chạy được về thành / đổi chế độ
 
       var busyMode = s.mode === 'dg' || s.mode === 'tower';
       var inDg = !!(R && R.dg);                  // đang ở trong 1 phó bản / tầng tháp: không ngắt giữa chừng
@@ -854,6 +869,7 @@
       // việc đang làm
       try { await rideSync(); } catch (eR) {}
       try { await ptsSync(); } catch (eP) {}
+      try { await rotSync(); } catch (eX) {}
       try { await ptsSpend(); } catch (eQ) {}
       try { await dtTogSync(); } catch (eD) {}
       if (A.act) {
@@ -935,6 +951,8 @@
         if (await openAct('Lửa Trại')) { var lb = $('#bLuaTraiGo'); if (lb && vis(lb)) { lb.click(); await sl(1500); } else log('[Lửa Trại] Không thấy nút Tới Quảng Trường'); }
         await closeModal(); setDone(luaTraiKey()); startAct('luaTrai'); log('[Lửa Trại] Tới Quảng Trường Ba Lăng Huyện (tới phút 30)'); return;
       }
+      // 2b) Tự Đồ Sát người chơi cùng bản đồ (trừ tên bắt đầu bằng chữ trong pkBoQua), chỉ khi đang luyện công / Nhiệm Vụ ngoài bãi
+      if (cfg.pkAuto && !A.act && !inDg && R && !R.town && !R.tower && !R.tower2 && (s.mode === 'farm' || s.mode === 'quest')) { if (await pkTick(now)) return; }
       // 3) Boss Thế Giới (luân phiên mỗi 30 phút, top 10 sát thương có quà)
       if (tgA && canLeave && A.tgKey !== 'tg' + (tgA.roundId || tgA.spawnAt || tgA.name) && !tgTooHigh(tgA)) {
         A.actKey = 'tg' + (tgA.roundId || tgA.spawnAt || tgA.name); A.tgKey = A.actKey;
@@ -1004,6 +1022,61 @@
     A.downT = now; A.downZone = lower; A.downUntil = now + 30 * 60e3;
     log('[Luyện công] Bị hạ gục ' + deathsIn(90e3) + ' lần liên tiếp ở ' + zoneName(cur) + ' (game đã dừng tự quay lại bãi) → xuống ' + zoneName(lower) + ' 30 phút');
     return true;
+  }
+
+  // ---------- Tự Đồ Sát (PK) người chơi khác cùng bản đồ – như bấm nút "PK" (#pkBtn) + Ctrl + chuột trái vào người chơi (tryStartKillPeer) ----------
+  var PKS = { tryT: 0, tried: {}, lose: {}, loseN: {}, losses: [], pauseT: 0, seq: -1, lastOpp: '', lastOppName: '', matchT: 0 };
+  function pkScanLogs(now) {   // game ghi "Bạn đã bị X hạ sát trong Đồ Sát và truyền tống về Ba Lăng Huyện" (thua thì về thẳng thành, không qua trọng thương)
+    var R = g('R'); if (!R) return; var seq = R._logSeq | 0, logs = R.logs || [];
+    if (PKS.seq < 0) { PKS.seq = seq; return; }
+    var n = Math.min(40, Math.max(0, seq - PKS.seq)); PKS.seq = seq;
+    for (var i = n - 1; i >= 0; i--) {
+      var t = String(logs[i] && (logs[i].m || logs[i].t || logs[i].msg) || logs[i] || '').replace(/<[^>]*>/g, '');
+      var m = t.match(/bị (.+?) hạ sát trong Đồ Sát/); if (!m) continue;
+      var who = m[1].trim().toLowerCase(); PKS.loseN[who] = now; PKS.losses.push(now);
+      PKS.losses = PKS.losses.filter(function (x) { return now - x < 10 * 60e3; });
+      log('[PK] Thua ' + m[1].trim() + ' → 30 phút không đánh người này' + (PKS.losses.length >= 3 ? '; thua 3 lần trong 10 phút → tạm dừng PK 30 phút' : ''));
+      if (PKS.losses.length >= 3) { PKS.pauseT = now; PKS.losses = []; }
+    }
+  }
+  function pkSkipName(n) {
+    n = String(n || '').trim().toLowerCase();
+    return String(cfg.pkBoQua == null ? 'Age' : cfg.pkBoQua).split(/[,;\n]+/).map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean).some(function (p) { return n.indexOf(p) === 0; });
+  }
+  function pkAfterDeath() {   // bị hạ ngay sau trận Đồ Sát → không đánh lại người đó 30 phút (đánh không lại)
+    if (PKS.lastOpp && Date.now() - PKS.matchT < 20e3) { PKS.lose[PKS.lastOpp] = Date.now(); log('[PK] Thua ' + (PKS.lastOppName || 'người chơi') + ' → bỏ qua người này 30 phút'); }
+    PKS.lastOpp = '';
+  }
+  async function pkTick(now) {
+    var s = S(); if (!s) return false;
+    pkScanLogs(now);
+    if (now - PKS.pauseT < 30 * 60e3) return false;
+    if ((s.lvl | 0) < 80 && rebOf(s) <= 0) return false;                       // game: cần cấp 80 hoặc đã CS mới được Đồ Sát
+    var myReb = rebOf(s), myLv = s.lvl | 0;
+    var near = g('getNearPlayers'), kill = g('tryStartKillPeer'); if (typeof near !== 'function' || typeof kill !== 'function') return false;
+    var NETx = g('NET'); if (!NETx || !NETx.ws || NETx.ws.readyState !== 1) return false;
+    var PTx = g('PT'), mates = {}; (PTx && PTx.pid && PTx.mems || []).forEach(function (m) { if (m) { mates[m.uid] = 1; mates[String(m.name || m.n || '').toLowerCase()] = 1; } });
+    var list = []; try { list = near() || []; } catch (e) { list = []; }
+    list = list.filter(function (p) {
+      if (!p || !p.uid || mates[p.uid] || mates[String(p.name || '').toLowerCase()] || pkSkipName(p.name)) return false;
+      if ((p.lvl | 0) < 80 && (p.reborn | 0) <= 0) return false;
+      if (PKS.lose[p.uid] && now - PKS.lose[p.uid] < 30 * 60e3) return false;
+      var ln = PKS.loseN[String(p.name || '').trim().toLowerCase()]; if (ln && now - ln < 30 * 60e3) return false;
+      if (cfg.pkChiYeu !== false && ((p.reborn | 0) > myReb || ((p.reborn | 0) === myReb && (p.lvl | 0) > myLv))) return false;   // chỉ đánh người CS thấp hơn / cùng CS mà cấp không cao hơn
+      if (PKS.tried[p.uid] && now - PKS.tried[p.uid] < 60e3) return false;
+      return true;
+    }).sort(function (a, b) { return ((a.reborn | 0) - (b.reborn | 0)) || ((a.lvl | 0) - (b.lvl | 0)); });   // yếu trước
+    if (!list.length || now - PKS.tryT < 4e3) return false;
+    if (s.pkMode !== 1) {                                                           // bật PK: Đồ Sát (nút trên màn hình)
+      var pb = $('#pkBtn'); if (!pb || !vis(pb)) return false;
+      pb.click(); await sl(400);
+      if (S().pkMode !== 1) return false;
+      log('[PK] Bật chế độ PK: Đồ Sát');
+    }
+    var t = list[0]; PKS.tryT = now; PKS.tried[t.uid] = now;
+    var ok = false; try { ok = !!kill(t, true); } catch (e) { ok = false; }
+    log('[PK] ' + (ok ? 'Đồ Sát ' : 'Không Đồ Sát được ') + (t.name || 'người chơi') + ' (cấp ' + (t.lvl | 0) + ((t.reborn | 0) ? ' · CS' + (t.reborn | 0) : '') + ')' + (ok ? '' : ' · ' + toastTxt()));
+    return ok;
   }
 
   // ---------- Bị ngắt kết nối (đăng nhập nơi khác / máy chủ báo tốc độ bất thường …): tự đăng nhập lại, chờ lâu dần nếu bị ngắt liên tục ----------
