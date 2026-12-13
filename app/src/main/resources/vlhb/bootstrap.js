@@ -544,7 +544,7 @@
       function hkNew() { return gbA && A.hkKey !== 'hk' + (gbA.spawnTime || gbA.expireT || gbA.name); }
 
       // Ủy Thác theo giờ (đợi xong tầng phó bản / tháp)
-      if (cfg.uyThac && utInWin() && !done(utKey()) && !inDg && !userBusy()) { await utStart(); return; }
+      if (cfg.uyThac && utInWin() && !done(utKey()) && !inDg && !userBusy() && !ltOn && !hkNew() && A.act !== 'bossHk') { await utStart(); return; }
 
       // Chuyển Sinh ưu tiên: đủ cấp là làm ngay (kể cả đang Lửa Trại / đánh boss), chỉ đợi khi đang ở trong phó bản / tầng tháp hoặc bạn đang thao tác
       if (cfg.autoCs && !inDg && !userBusy() && csReady()) { if (await taskCs()) return; }
@@ -568,7 +568,8 @@
             A.tgKey = A.actKey; A.tgDie = A.actKey; log('[Boss TG] Bị hạ gục liên tục ở ' + (tgA.zoneName || 'bãi boss') + ' – boss quá mạnh, bỏ qua lượt này');
             if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('bỏ Boss Thế Giới'); return; }
           } else if (!tgA || now - A.actT > 30 * 60e3) { A.tgKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('Boss Thế Giới đã bị hạ'); return; } }
-          else if (hkNew()) { A.act = ''; }                       // Boss HK ưu tiên hơn
+          else if (hkNew()) { A.act = ''; log('[Boss TG] Boss Hoàng Kim xuất hiện → bỏ Boss Thế Giới'); }   // Boss HK ưu tiên hơn
+          else if (ltWant) { A.act = ''; A.tgKey = A.actKey; log('[Boss TG] Tới giờ Lửa Trại → bỏ Boss Thế Giới'); }
           else { st('Đang đánh Boss Thế Giới ' + (tgA.name || tgA.bossName || '')); return; }
         } else if (A.act === 'luaTrai') {
           if (!ltOn) { A.ltBack = false; await endAct('hết giờ Lửa Trại'); return; }
@@ -576,18 +577,19 @@
           A.act = ''; log('[Lửa Trại] Boss Hoàng Kim xuất hiện → đi đánh rồi quay lại');
         } else if (A.act === 'pb') {
           if (pbLeft() <= 0 || s.mode !== 'dg') { setDone('pb'); await endAct('hết lượt phó bản'); return; }
-          if ((ltWant || hkNew()) && !inDg) { A.act = ''; log('[Phó bản] Tạm dừng giữa 2 lượt để ưu tiên ' + (hkNew() ? 'Boss Hoàng Kim' : 'Lửa Trại') + ', làm tiếp sau'); }
+          if (ltWant || hkNew()) { A.act = ''; log('[Phó bản] Dừng ' + (inDg ? 'ngay (bỏ lượt đang đánh)' : 'giữa 2 lượt') + ' để ưu tiên ' + (hkNew() ? 'Boss Hoàng Kim' : 'Lửa Trại') + ', làm tiếp sau'); }
           else { st('Đang đi phó bản (còn ' + pbLeft() + ' lượt)'); return; }
         } else if (A.act === 'bossTuan' || A.act === 'tongSu') {
-          if (now - A.actT > A.actMax) { await endAct(A.act === 'bossTuan' ? 'xong Boss tuần' : 'xong Tông Sư'); return; }
-          st('Đang đánh ' + (A.act === 'bossTuan' ? 'Boss tuần' : 'Tông Sư')); return;
+          if (hkNew() || ltWant) { log('[Auto] ' + (hkNew() ? 'Boss Hoàng Kim xuất hiện' : 'Tới giờ Lửa Trại') + ' → bỏ ' + (A.act === 'bossTuan' ? 'Boss tuần' : 'Tông Sư')); A.act = ''; }
+          else if (now - A.actT > A.actMax) { await endAct(A.act === 'bossTuan' ? 'xong Boss tuần' : 'xong Tông Sư'); return; }
+          else { st('Đang đánh ' + (A.act === 'bossTuan' ? 'Boss tuần' : 'Tông Sư')); return; }
         }
       }
       if (userBusy()) { st('Bạn đang thao tác – auto tạm chờ'); return; }
       var canLeave = !(busyMode && inDg);       // trong phó bản / tầng tháp đang đánh thì đợi xong tầng
 
       // 1) Boss Hoàng Kim (mỗi 30 phút, tồn tại 25 phút) – ưu tiên cao nhất, kể cả đang Lửa Trại
-      if (hkNew() && canLeave) {
+      if (hkNew()) {                                   // ưu tiên 1: bỏ hết (cả lượt Phó bản / tầng Tháp đang đánh)
         A.actKey = 'hk' + (gbA.spawnTime || gbA.expireT || gbA.name); A.hkKey = A.actKey;
         await setMode('farm', 'Boss Hoàng Kim');
         if (await openAct('Boss Hoàng Kim')) { var tb2 = $('#bGbTele'); if (tb2) { tb2.click(); await sl(1500); } else log('[Boss HK] Không thấy nút Dịch Chuyển'); }
@@ -595,7 +597,7 @@
         log('[Boss HK] Dịch chuyển tới ' + gbA.name + (gbA.spawnName ? ' tại ' + gbA.spawnName : '')); return;
       }
       // 2) Lửa Trại (00, 03, 06 … 21 giờ, 30 phút)
-      if (ltWant && canLeave) {
+      if (ltWant) {                                    // ưu tiên 2: bỏ hết
         if (Date.now() - (A.ltTryT || 0) < 45e3) { st('Chờ quay lại Lửa Trại'); return; }   // đang giờ Lửa Trại: không làm việc khác
         A.ltBack = false; A.ltTryT = Date.now();
         await setMode('farm', 'Lửa Trại');
