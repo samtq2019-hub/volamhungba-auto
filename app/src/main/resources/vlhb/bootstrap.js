@@ -304,7 +304,8 @@
   function pbLeft() {
     var s = S(); if (!s) return 0; var dg = s.dg || {}, runs = dg.day === vnDay() ? (dg.runs || {}) : {};
     var reb = (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, n = 0;
-    DG.forEach(function (d) { if (reb > 0 || (s.lvl | 0) >= d[1]) n += Math.max(0, 2 - (runs[d[0]] | 0)); });
+    var R = g('R'), skip = (R && R.dgSkip) || {};          // game đánh dấu PB vừa thua (dgSkip) → không tự vào lại
+    DG.forEach(function (d) { if ((reb > 0 || (s.lvl | 0) >= d[1]) && !skip[d[0]]) n += Math.max(0, 2 - (runs[d[0]] | 0)); });
     return n;
   }
 
@@ -555,7 +556,7 @@
         if (A.act === 'bossHk') {
           if (!gbA) { A.hkKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; log('[Boss HK] Boss đã bị hạ → quay lại Lửa Trại'); } else { await endAct('Boss Hoàng Kim đã bị hạ / hết giờ'); return; } }
           else {
-            var H = g('H'); if (H && Math.hypot(H.x - gbA.x, H.y - gbA.y) > 900 && now - A.actT > 30e3 && !userBusy()) { A.actT = now; await openAct('Boss Hoàng Kim'); var tb = $('#bGbTele'); if (tb) tb.click(); await sl(1200); await closeModal(); }
+            var H = g('H'); if (H && Math.hypot(H.x - gbA.x, H.y - gbA.y) > 900 && now - A.actT > 30e3 && !userBusy()) { A.actT = now; var Rh = g('R'); log('[Boss HK] ' + (Rh && Rh.town && deathsIn(120e3) ? 'Bị hạ về thành' : 'Đang ở xa boss') + ' → dịch chuyển lại tới ' + gbA.name); await openAct('Boss Hoàng Kim'); var tb = $('#bGbTele'); if (tb) tb.click(); await sl(1200); await closeModal(); }
             var hkWhy = hkGiveUp(gbA, now);
             if (hkWhy) {
               A.hkKey = A.actKey; log('[Boss HK] ' + hkWhy + ' → bỏ boss, về luyện công');
@@ -567,6 +568,10 @@
           if (tgA && Rb && Rb.town && now - A.actT > 20e3 && deathsIn(120e3) >= 2) {
             A.tgKey = A.actKey; A.tgDie = A.actKey; log('[Boss TG] Bị hạ gục liên tục ở ' + (tgA.zoneName || 'bãi boss') + ' – boss quá mạnh, bỏ qua lượt này');
             if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('bỏ Boss Thế Giới'); return; }
+          } else if (tgA && Rb && Rb.town && now - A.actT > 20e3 && now - (A.tgTpT || 0) > 25e3 && !userBusy()) {
+            A.tgTpT = now; log('[Boss TG] Bị hạ về thành → quay lại đánh ' + (tgA.name || 'Boss Thế Giới'));
+            if (await openAct('Boss Thế Giới')) { var tp = $('#wb16Tp'); if (vis(tp) && !tp.disabled) { tp.click(); await sl(1500); } }
+            await closeModal(); return;
           } else if (!tgA || now - A.actT > 30 * 60e3) { A.tgKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('Boss Thế Giới đã bị hạ'); return; } }
           else if (hkNew()) { A.act = ''; log('[Boss TG] Boss Hoàng Kim xuất hiện → bỏ Boss Thế Giới'); }   // Boss HK ưu tiên hơn
           else if (ltWant) { A.act = ''; A.tgKey = A.actKey; log('[Boss TG] Tới giờ Lửa Trại → bỏ Boss Thế Giới'); }
@@ -576,7 +581,13 @@
           if (!hkNew()) { st('Đang ở Lửa Trại'); return; }
           A.act = ''; log('[Lửa Trại] Boss Hoàng Kim xuất hiện → đi đánh rồi quay lại');
         } else if (A.act === 'pb') {
-          if (pbLeft() <= 0 || s.mode !== 'dg') { setDone('pb'); await endAct('hết lượt phó bản'); return; }
+          var Rp = g('R');
+          if (inDg) A.pbIdleT = 0; else if (!A.pbIdleT) A.pbIdleT = now;
+          if (pbLeft() <= 0 || s.mode !== 'dg' || (!inDg && Rp && Rp.town && now - A.pbIdleT > 45e3)) {
+            var sk = Object.keys((Rp && Rp.dgSkip) || {});
+            setDone('pb'); A.pbIdleT = 0;
+            await endAct(sk.length ? 'các Phó bản còn lại đánh thua (' + sk.join(', ') + ') – không mất lượt, dừng Phó bản hôm nay' : 'hết lượt phó bản'); return;
+          }
           if (ltWant || hkNew()) { A.act = ''; log('[Phó bản] Dừng ' + (inDg ? 'ngay (bỏ lượt đang đánh)' : 'giữa 2 lượt') + ' để ưu tiên ' + (hkNew() ? 'Boss Hoàng Kim' : 'Lửa Trại') + ', làm tiếp sau'); }
           else { st('Đang đi phó bản (còn ' + pbLeft() + ' lượt)'); return; }
         } else if (A.act === 'bossTuan' || A.act === 'tongSu') {
