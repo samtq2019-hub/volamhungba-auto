@@ -135,7 +135,22 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
-        window.decorView.postDelayed({ reportLastExit() }, 4000)
+        window.decorView.postDelayed({ reportLastExit(); askBatteryExemption() }, 4000)
+    }
+
+    /** Hùng Bá: xin bỏ "tối ưu pin" cho app – nếu không, ban đêm Android / trình tiết kiệm pin của máy hay đóng app. Hỏi tối đa 1 lần/ngày. */
+    private fun askBatteryExemption() {
+        runCatching {
+            val pm = getSystemService(android.os.PowerManager::class.java) ?: return
+            if (pm.isIgnoringBatteryOptimizations(packageName)) return
+            viewModel.tabManager.appendGameLog(0, "[App] Điện thoại đang bật TỐI ƯU PIN cho app – ban đêm máy có thể tự đóng app. Hãy chọn \"Cho phép\" / \"Không hạn chế\" khi được hỏi.")
+            val prefs = getSharedPreferences("vlhb_exit", MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            if (now - prefs.getLong("battAsk", 0L) < 20L * 3600 * 1000) return
+            prefs.edit().putLong("battAsk", now).apply()
+            val it = Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:$packageName"))
+            startActivity(it)
+        }
     }
 
     /** Hùng Bá: đọc lý do lần trước app bị tắt (Android 11+) và ghi vào Nhật ký – để biết vì sao app "tắt hẳn" lúc đêm. */
