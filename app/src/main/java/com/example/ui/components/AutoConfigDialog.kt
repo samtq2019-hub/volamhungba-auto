@@ -102,6 +102,7 @@ fun AutoConfigDialog(
     var uyThacTuText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacTu.toString()) }
     var thapTuText by remember(tabIndex) { mutableStateOf(currentConfig.thapTu.toString()) }
     var hkMaxText by remember(tabIndex) { mutableStateOf(currentConfig.hkMaxPhut.toString()) }
+    var csnLvText by remember(tabIndex) { mutableStateOf(currentConfig.csNhanhLv.toString()) }
     var baiOpen by remember(tabIndex) { mutableStateOf(false) }
     var uyThacDenText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacDen.toString()) }
     var dtGoldMaxText by remember(tabIndex) { mutableStateOf(currentConfig.dtGoldMax.toString()) }
@@ -132,6 +133,7 @@ fun AutoConfigDialog(
         uyThacTu = parseClamped(uyThacTuText, 23),
         thapTu = parseClamped(thapTuText, 23),
         hkMaxPhut = parseClamped(hkMaxText, 25),
+        csNhanhLv = parseClamped(csnLvText, 300).coerceAtLeast(10),
         uyThacDen = parseClamped(uyThacDenText, 23),
         dtGoldMax = parseClamped(dtGoldMaxText, 100_000)
     )
@@ -354,6 +356,9 @@ fun AutoConfigDialog(
                         }
                     }
                     HbSection("Chuyển Sinh & khác") {
+                        AutoCheckRow("⚡ CS nhanh: sau Chuyển Sinh vào Phó bản cao nhất, tới ải cuối thì ra (chưa vượt = không mất lượt), vào lại tới cấp bên dưới rồi về chế độ chính", draft.csNhanh, "hb_csNhanh") { draft = draft.copy(csNhanh = it) }
+                        AutoNumberRow("CS nhanh tới cấp", csnLvText, "cấp", 300, "hb_csNhanhLv") { csnLvText = it }
+                        AutoCheckRow("➕ Tự cộng điểm tiềm năng và võ công (ô trong Trợ Thủ của game)", draft.tuCongDiem, "hb_tuCongDiem") { draft = draft.copy(tuCongDiem = it) }
                         AutoCheckRow("Tự Chuyển Sinh khi đủ cấp (CS1–10: 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300)", draft.autoCs, "hb_autoCs") { draft = draft.copy(autoCs = it) }
                         AutoNumberRow("Tạm dừng khi bạn tự bấm trong game", pauseSecText, "giây", 600, "hb_pauseSec") { pauseSecText = it }
                     }

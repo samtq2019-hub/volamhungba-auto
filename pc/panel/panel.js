@@ -129,7 +129,7 @@
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
   var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, ldtSo: 0, knbGiu: 0,
-    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0 };
+    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, csNhanh: false, csNhanhLv: 90, tuCongDiem: false };
   var ZONES_VN = ['Dược Vương Cốc (1–10)', 'Hoa Sơn (10–20)', 'Kiếm Các Tây Bắc (20–30)', 'Thục Cương sơn (30–40)', 'Thanh Thành sơn (40–50)', 'Thiên Tâm động (50–60)', 'Hoành Sơn Phái (60–70)', 'Lâm Du Quan (70–80)', 'Chân núi Trường Bạch (80–90)', 'Sa Mạc 1 (90–100)', 'Sa Mạc 2 (100–110)', 'Tiến Cúc động (110–120)', 'Khoả Lang động (120–130)', 'Sa Mạc 3 (130–140)', 'Trường Bạch sơn Nam (140–150)', 'Trường Bạch sơn Bắc (150–160)', 'Phong Lăng độ (160–170)', 'Mạc Cao Quật (170–180)', 'Băng Hà động (180–190)', 'Dương Trung động (190–200)', 'Map Train Cấp 200 (200–250)', 'Map Train Cấp 300 (250–300)'];
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -369,6 +369,8 @@
     p.appendChild(c);
 
     c = card('Chuyển Sinh');
+    c.appendChild(grid([mkCheck('⚡ CS nhanh (sau Chuyển Sinh)', 'csNhanh', 'Cấp còn thấp sau CS: vào Phó bản cao nhất, đánh tới ải cuối thì ra (game chỉ trừ lượt khi vượt qua phó bản → không mất lượt), vào lại liên tục tới cấp bên cạnh rồi về chế độ chính (Dã Tẩu / Luyện công / Lửa Trại) tới khi đủ cấp CS. Thua 3 lần/15 phút ở 1 phó bản thì xuống phó bản thấp hơn. Boss HK / Lửa Trại vẫn ưu tiên.'), mkNum('CS nhanh tới cấp', 'csNhanhLv', 'rồi về chế độ chính', 300)]));
+    c.appendChild(grid([mkCheck('➕ Tự cộng điểm tiềm năng và võ công', 'tuCongDiem', 'Bật ô "Tự cộng điểm tiềm năng và võ công" trong Trợ Thủ của game – mỗi lần lên cấp game tự cộng (hợp với CS nhanh)')]));
     c.appendChild(grid([mkCheck('Tự Chuyển Sinh khi đủ cấp', 'autoCs', 'CS 1–10: cấp 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300')]));
     p.appendChild(c);
     p.scrollTop = keepScroll;
