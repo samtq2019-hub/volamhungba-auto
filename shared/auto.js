@@ -512,6 +512,7 @@
     if (/hút/i.test(t)) return 'Hút phôi';
     if (/Dã Tẩu|nộp|Đổi nhiệm vụ/i.test(t)) return 'Dã Tẩu';
     if (/sửa|độ bền/i.test(t)) return 'Sửa đồ';
+    if (/hợp|Huyền Tinh/i.test(t)) return 'Hợp Huyền Tinh';
     if (/cường hóa|cường hoá|khảm|ép|ghép|nâng cấp|luyện|tẩy|thức tỉnh|đúc/i.test(t)) return 'Cường hóa / ép đồ';
     if (/gửi|kho|rương bang|quỹ/i.test(t)) return 'Gửi kho / bang';
     if (/mua|thuốc|tiệm|cửa hàng/i.test(t)) return 'Mua đồ / thuốc';
@@ -537,7 +538,7 @@
       if (d < 0) { GW.acc += -d; if (!GW.accT) GW.accT = now; }
       if (GW.acc > 0 && now - GW.accT > 1500) {
         var msgs = GW.recent.map(function (x) { return x.m; });
-        var rel = msgs.filter(function (m) { return /lượng|vạn|mua|hút|sửa|bền|cường|khảm|ép|ghép|nâng|đổi|nộp|Dã Tẩu|gửi|tháp/i.test(m); });
+        var rel = msgs.filter(function (m) { return /lượng|vạn|mua|hút|hợp|sửa|bền|cường|khảm|ép|ghép|nâng|đổi|nộp|Dã Tẩu|gửi|tháp/i.test(m); });
         var why = (rel.length ? rel : msgs).slice(-2).join(' | ').slice(0, 160);
         var cat = gwCat(why);
         GW.sum[cat] = (GW.sum[cat] || 0) + GW.acc;
