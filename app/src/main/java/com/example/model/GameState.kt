@@ -29,6 +29,7 @@ data class CharacterStats(
     val bossHoangKim: String = "0",
     val daTauQuest: String = "Chưa nhận",
     val tasksCompleted: String = "",
+    val knbVan: String = "",
     val currentMode: String = "Mặc định",
     val lastStatus: String = "Chờ mở tab (Idle)",
     val lastUpdateEpoch: Long = System.currentTimeMillis()

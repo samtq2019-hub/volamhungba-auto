@@ -95,7 +95,12 @@ td.act{max-width:260px;overflow:hidden;text-overflow:ellipsis;text-align:left;co
 .bossbar .sl span.nx{background:#7a3d0b;color:#ffe9b0;font-weight:800;border-color:#b45f12}
 .bossbar.soon{border-color:#8a2c2c;background:linear-gradient(90deg,#3a1313 0%,#151d27 60%)}
 .bossbar.soon .cd{color:#ff8a80}
-.bossbar .sys{padding:2px 9px;border-radius:7px;background:#0b1118;border:1px solid #1f2b39;color:#9fe0b0;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:help}
+.bossbar .bp{display:flex;align-items:center;gap:7px;padding:3px 10px;border-radius:9px;background:#0b1118;border:1px solid #1f2b39}
+.bossbar .bp.soon{border-color:#b45f12;background:#2a1a08}
+.bossbar .bp.soon .cd{color:#ffcf8a}
+.bossbar .bp.on{border-color:#1b7a4a;background:#0f2e20}
+.bossbar .bp.on .cd{color:#6ee7b7;font-size:15px}
+.bossbar .sys{margin-left:auto;padding:2px 9px;border-radius:7px;background:#0b1118;border:1px solid #1f2b39;color:#9fe0b0;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:help}
 .bossbar .sys.hot{color:#ffb4a8;border-color:#7a2c2c}
 .brand small.founder{color:#e9b949;font-weight:600;font-size:11.5px;margin-top:2px}
 .updbox{margin:0 0 8px;padding:10px;border-radius:10px;background:#0f3a2a;border:1px solid #1b5a41;color:#6ee7b7;font-size:13px}
@@ -149,3 +154,5 @@ img.th{width:132px;height:74px;object-fit:cover;border-radius:6px;background:#0b
 .updpop-box .ups{font-size:13px;color:var(--mut);margin-bottom:14px}
 .updpop-box .row{display:flex;gap:10px}
 .updpop-box .row .btn{flex:1}
+
+.brand .logo{width:34px;height:34px;border-radius:8px;float:left;margin:0 8px 0 0}

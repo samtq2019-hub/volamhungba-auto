@@ -193,7 +193,8 @@
   function lvText(i) {
     var tl = S.tele && S.tele[i], x = tl && tl.d && tl.d.x;
     if (!x || !(x.lvl > 0)) return '';
-    return (x.ten ? x.ten + ' · ' : '') + 'Cấp ' + x.lvl + (x.cs > 0 ? ' · CS ' + x.cs : '') + (x.phai ? ' · ' + x.phai : '');
+    return (x.ten ? x.ten + ' · ' : '') + 'Cấp ' + x.lvl + (x.cs > 0 ? ' · CS ' + x.cs : '') + (x.phai ? ' · ' + x.phai : '') +
+      (x.knb != null ? ' · ' + num(x.knb) + ' KNB' : '') + (x.gold != null ? ' · ' + vanK(x.gold) : '');
   }
   function renderSide() {
     var box = $('#accList'); box.innerHTML = '';
@@ -572,6 +573,7 @@
     return badge('off', esc(x.mode || x.map || 'Đang chờ'));
   }
   function renderOverviewSoon() { if (S.tab !== 'ov' || ovT) return; ovT = setTimeout(function () { ovT = 0; renderOverview(); }, 400); }
+  function vanK(g0) { return Math.floor((Number(g0) || 0) / 1e4).toLocaleString('vi-VN') + ' vạn'; }
   function fmtK(n) { n = Number(n) || 0; return n >= 1e9 ? (n / 1e9).toFixed(1) + 'tỷ' : n >= 1e6 ? (n / 1e6).toFixed(1) + 'tr' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n)); }
   function quyToday(i) {   // dem thong bao loai 'do quy' cua acc trong ngay (gio VN)
     var d0 = new Date(Date.now() + 7 * 3600e3); d0.setUTCHours(0, 0, 0, 0); var start = d0.getTime() - 7 * 3600e3, n = 0;
@@ -818,19 +820,31 @@
     API.updState().then(function (u) { renderUpd(u); });
     API.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); try { var lv = document.querySelector('[data-lv="' + r.i + '"]'); if (lv) { var tx = lvText(r.i); if (lv.textContent !== tx) lv.textContent = tx; } } catch (e) {} });
     setInterval(function () { if (S.tab === 'ov') renderOverview(); }, 15000);
-    // Dong ho dem nguoc Boss Hoang Kim (gio Viet Nam GMT+7): 12:00, 15:30, 19:30, 22:00
-    var BHK = [[12, 0], [15, 30], [19, 30], [22, 0]];
+    // 15/12: thanh gio 2 boss (Boss The Gioi + Boss Hoang Kim), moi boss 30 phut/lan.
+    // Lay gio tu game qua cac acc dang chay; chua co thi uoc theo moc phut quen thuoc (TG :29/:59, HK :19/:49).
     function p2(n) { return (n < 10 ? '0' : '') + n; }
+    function cdTxt(ms) { var d = Math.max(0, Math.round(ms / 1000)), h = Math.floor(d / 3600), m = Math.floor(d % 3600 / 60), s = d % 60; return (h > 0 ? h + ':' : '') + p2(m) + ':' + p2(s); }
+    function hhmm(t) { var v = new Date(t + 7 * 3600000); return p2(v.getUTCHours()) + ':' + p2(v.getUTCMinutes()); }
+    function nextByMin(min0, sec0) { var now = Date.now(), d = new Date(now); d.setUTCSeconds(sec0 || 0, 0); d.setUTCMinutes(min0); var t = d.getTime(); while (t <= now) t += 30 * 60e3; while (t - 30 * 60e3 > now) t -= 30 * 60e3; return t; }
+    function bossInfo() {
+      var tgOn = false, tgSeen = 0, hkOn = false, hkNext = null, now = Date.now();
+      ((S.config && S.config.accounts) || []).forEach(function (a, i) {
+        var tl = S.tele[i], x = tl && tl.d && tl.d.x; if (!x || now - tl.t > 5 * 60e3) return;
+        if (x.tgOn) tgOn = true; if (x.tgSeen > tgSeen) tgSeen = x.tgSeen;
+        if (x.gbNext === 0) hkOn = true; else if (x.gbNext > now && (hkNext == null || x.gbNext < hkNext)) hkNext = x.gbNext;
+      });
+      var tgNext; if (tgSeen) { tgNext = tgSeen; while (tgNext <= now) tgNext += 30 * 60e3; } else tgNext = nextByMin(29);
+      if (!hkNext) hkNext = nextByMin(19, 30);
+      return { tgOn: tgOn, tgNext: tgNext, hkOn: hkOn, hkNext: hkNext };
+    }
+    function bossPill(ic, ten, on, nx) {
+      var left = nx - Date.now(), soon = !on && left <= 5 * 60e3;
+      return '<span class="bp' + (on ? ' on' : soon ? ' soon' : '') + '"><span class="bt">' + ic + ' ' + ten + '</span>' +
+        (on ? '<span class="cd">Đang có</span>' : '<span>' + hhmm(nx) + ' · còn</span><span class="cd">' + cdTxt(left) + '</span>') + '</span>';
+    }
     function renderBoss() {
       var b = $('#bossBox'); if (!b) return;
-      var vn = new Date(Date.now() + 7 * 3600000);
-      var cur = vn.getUTCHours() * 3600 + vn.getUTCMinutes() * 60 + vn.getUTCSeconds();
-      var nx = -1, diff = 0;
-      for (var i = 0; i < BHK.length; i++) { var t = BHK[i][0] * 3600 + BHK[i][1] * 60; if (t > cur) { nx = i; diff = t - cur; break; } }
-      if (nx < 0) { nx = 0; diff = BHK[0][0] * 3600 + 86400 - cur; }
-      var h = Math.floor(diff / 3600), m = Math.floor(diff % 3600 / 60), s = diff % 60;
-      var txt = (h > 0 ? h + ':' : '') + p2(m) + ':' + p2(s);
-      var sl = ''; for (var k = 0; k < BHK.length; k++) sl += '<span' + (k === nx ? ' class="nx"' : '') + '>' + p2(BHK[k][0]) + ':' + p2(BHK[k][1]) + '</span>';
+      var bi = bossInfo();
       var sys = '';
       if (PF && PF.cores) {   // 09/12: CPU / RAM / GPU nhanh (giong ban Hung Le) - re chuot xem chi tiet
         var cpu = 0, ram = 0; (PF.rows || []).forEach(function (r) { cpu += r.cpu || 0; ram += r.ramMB || 0; });
@@ -839,9 +853,9 @@
         var tip = 'CPU, GPU: cả app (chia ' + PF.cores + ' nhân) · RAM: cả máy ' + sysP + '%, app dùng ' + (ram / 1024).toFixed(1) + ' GB · app đã chạy ' + (PF.upMin >= 60 ? Math.floor(PF.upMin / 60) + ' giờ ' : '') + (PF.upMin % 60) + ' phút';
         sys = '<span class="sys' + (cpuP >= 80 || sysP >= 90 ? ' hot' : '') + '" title="' + tip + '">CPU ' + cpuP + '% · RAM ' + sysP + '% · GPU ' + gpuP + '%</span>';
       }
-      var html = '<span class="bt">🐲 Boss Hoàng Kim</span><span>Sắp tới ' + p2(BHK[nx][0]) + ':' + p2(BHK[nx][1]) + ' · còn</span><span class="cd">' + txt + '</span><div class="sl">' + sl + '</div>' + sys;
+      var html = bossPill('🌍', 'Boss Thế Giới', bi.tgOn, bi.tgNext) + bossPill('🐲', 'Boss Hoàng Kim', bi.hkOn, bi.hkNext) + sys;
       if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
-      b.classList.toggle('soon', diff <= 600);
+      b.classList.toggle('soon', bi.tgOn || bi.hkOn || bi.tgNext - Date.now() <= 300e3 || bi.hkNext - Date.now() <= 300e3);
     }
     renderBoss(); setInterval(renderBoss, 1000);
     API.onState(function (d) {

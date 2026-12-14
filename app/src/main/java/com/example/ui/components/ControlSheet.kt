@@ -924,6 +924,15 @@ fun ControlSheet(
                         )
                     }
 
+                    Text(
+                        text = "⚔️ VL Hùng Bá · Sáng lập: Thanh Tùng",
+                        color = JxGoldLight,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().testTag("sheet_founder_text")
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

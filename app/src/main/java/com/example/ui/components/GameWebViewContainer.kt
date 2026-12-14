@@ -249,6 +249,8 @@ fun GameWebViewContainer(
                 .weight(1f)
         )
 
+        BossTimerBar(tabManager = tabManager)
+
         GameStatusStrip(
             tabManager = tabManager,
             tabCount = tabCount,

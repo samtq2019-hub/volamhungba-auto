@@ -129,6 +129,11 @@ class GameTabManager(
     )
     val characterStatsList: StateFlow<List<CharacterStats>> = _characterStatsList.asStateFlow()
 
+    // 15/12: gio Boss The Gioi / Boss Hoang Kim cho thanh boss tren dien thoai
+    data class BossTele(val tgOn: Boolean, val tgSeen: Long, val gbNext: Long, val at: Long)
+    private val _bossTele = MutableStateFlow<Map<Int, BossTele>>(emptyMap())
+    val bossTele: StateFlow<Map<Int, BossTele>> = _bossTele.asStateFlow()
+
     private val _gameLogs = MutableStateFlow<List<String>>(emptyList())
     val gameLogs: StateFlow<List<String>> = _gameLogs.asStateFlow()
 
@@ -2192,6 +2197,16 @@ class GameTabManager(
                     val now = System.currentTimeMillis()
                     lastScanHeartbeatMs[tabIndex] = now
                     val json = JSONObject(jsonStr)
+                    json.optJSONObject("x")?.let { x ->
+                        if (x.has("gbNext") || x.has("tgOn")) {
+                            _bossTele.value = _bossTele.value + (tabIndex to BossTele(
+                                tgOn = x.optInt("tgOn", 0) == 1,
+                                tgSeen = x.optLong("tgSeen", 0L),
+                                gbNext = x.optLong("gbNext", -1L),
+                                at = now
+                            ))
+                        }
+                    }
                     val currentList = _characterStatsList.value.toMutableList()
                     val prev = currentList[tabIndex] ?: CharacterStats(tabIndex = tabIndex)
 
@@ -2202,15 +2217,7 @@ class GameTabManager(
                     val knbInfo = json.optString("knbSummary", "").trim()
                     val actionStatus = json.optString("actionStatus", "").trim()
 
-                    val mergedDaTau = if (daTau.isNotBlank() && knbInfo.isNotBlank()) {
-                        "$daTau · KNB: $knbInfo"
-                    } else if (daTau.isNotBlank()) {
-                        daTau
-                    } else if (knbInfo.isNotBlank()) {
-                        "KNB: $knbInfo"
-                    } else {
-                        prev.daTauQuest
-                    }
+                    val mergedDaTau = if (daTau.isNotBlank()) daTau else prev.daTauQuest
 
                     val nextStatus = if (actionStatus.isNotBlank()) {
                         lastGameLogAtMs[tabIndex] = now
@@ -2224,6 +2231,7 @@ class GameTabManager(
                         hongBao = if (hb.isNotBlank()) hb else prev.hongBao,
                         bossHoangKim = if (bossHk.isNotBlank()) bossHk else prev.bossHoangKim,
                         daTauQuest = mergedDaTau,
+                        knbVan = if (knbInfo.isNotBlank()) knbInfo else prev.knbVan,
                         lastStatus = nextStatus,
                         lastUpdateEpoch = now
                     )

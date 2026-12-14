@@ -342,16 +342,12 @@ fun SidebarView(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    val knbDisplay = if (activeStats.tasksCompleted.isNotBlank()) {
-                        activeStats.tasksCompleted
-                    } else {
-                        "0 / 1000"
-                    }
+                    val knbDisplay = if (activeStats.knbVan.isNotBlank()) activeStats.knbVan else "Chưa có"
                     StatRow(label = "🧧 Đại Hồng Bao", value = activeStats.daiHongBao, valueColor = JxCrimsonBright)
                     StatRow(label = "🧧 Hồng Bao", value = activeStats.hongBao, valueColor = Color(0xFFFCA5A5))
                     StatRow(label = "👹 Boss HK đã hạ", value = activeStats.bossHoangKim, valueColor = JxGoldLight)
                     StatRow(label = "📜 Dã Tẩu", value = activeStats.daTauQuest, valueColor = JxJadeBright)
-                    StatRow(label = "💎 KNB", value = knbDisplay, valueColor = JxAzureBright)
+                    StatRow(label = "💎 KNB · Tiền", value = knbDisplay, valueColor = JxAzureBright)
                 }
             }
 
@@ -572,7 +568,8 @@ fun CharacterCard(
             }
 
             Text(
-                text = "Phái: ${stats.sect} | Cấp ${stats.level} - ${stats.expPercent}",
+                text = "Phái: ${stats.sect} | Cấp ${stats.level}" + (if (stats.expPercent.isNotBlank() && stats.expPercent != "0%") " - ${stats.expPercent}" else "") +
+                    (if (stats.knbVan.isNotBlank()) " | ${stats.knbVan}" else ""),
                 color = JxSubText,
                 fontSize = 10.sp,
                 maxLines = 1,

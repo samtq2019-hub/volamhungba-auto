@@ -2,6 +2,7 @@
 
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -39,6 +40,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -46,6 +49,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.model.NetworkDataInfo
 import com.example.model.ViewLayoutMode
 import com.example.ui.theme.JxAmberBevel
@@ -132,8 +136,16 @@ fun HeaderBar(
                     Spacer(modifier = Modifier.width(6.dp))
                 }
 
+                Image(
+                    painter = painterResource(R.drawable.hungba_logo),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                )
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
-                    text = "⚔️ HOÀI NIỆM VL",
+                    text = "VL HÙNG BÁ",
                     color = JxGoldLight,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,

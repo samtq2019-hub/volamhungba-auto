@@ -338,6 +338,12 @@
   function luaTraiOn() { var d = vn(); return d.getUTCHours() % 3 === 0 && d.getUTCMinutes() < 30; }
   function luaTraiKey() { var d = vn(); return 'lt' + d.getUTCHours(); }
   function bossHkActive() { var s = S(), gb = s && s.gbState && s.gbState.active; return gb && gb.hp > 0 ? gb : null; }
+  // 15/12: nho luc Boss The Gioi xuat hien (de thanh gio boss tinh lan sau, chu ky 30 phut)
+  function tgSeen() {
+    var k = 'vlhb_tgSeen', v = +(localStorage.getItem(k) || 0), on = !!bossTgActive();
+    try { if (on && (!v || Date.now() - v > 25 * 60e3)) { v = Date.now(); localStorage.setItem(k, String(v)); } } catch (e) {}
+    return v;
+  }
   function bossTgActive() { var s = S(), a = s && s.wb16 && s.wb16.active; return a && !(a.hp <= 0) && !a.dead ? a : null; }
   // ---------- Tắt "Tự lên ngựa khi di chuyển" lúc đánh Boss (game cứ lên/xuống ngựa liên tục cạnh boss → trễ chiêu) ----------
   var BOSS_ACTS = { bossHk: 1, bossTg: 1, bossTuan: 1, tongSu: 1 };
@@ -736,17 +742,47 @@
 
   // ---------- báo trạng thái cho app Android (watchdog đọc postMessage vlm:'st') ----------
   var PHAI = { shaolin: 'Thiếu Lâm', tianwang: 'Thiên Vương', tangmen: 'Đường Môn', wudu: 'Ngũ Độc', emei: 'Nga My', cuiyan: 'Thúy Yên', gaibang: 'Cái Bang', tianren: 'Thiên Nhẫn', wudang: 'Võ Đang', kunlun: 'Côn Lôn' };
-  function phaiTen(f) { return PHAI[f] || f || ''; }
+  // Tên phái: lấy đúng chữ game hiện (màn chọn nhân vật "Môn phái", hoặc dòng đầu trang trong game), nhớ theo tên nhân vật
+  var PHAI_RE = /^[A-Za-zÀ-ỹĐđ ]{3,24} (phái|Phái|Giáo|Môn|Đường|Bang|Cung|Cốc|Trang|Viện|Tông|Phủ|Sơn)$/;
+  function phaiMem() { try { return JSON.parse(localStorage.getItem('vlhb_phai') || '{}') || {}; } catch (e) { return {}; } }
+  function phaiSave(ten, ph) { if (!ten || !ph) return; var m = phaiMem(); if (m[ten] === ph) return; m[ten] = ph; try { localStorage.setItem('vlhb_phai', JSON.stringify(m)); } catch (e) {} }
+  function phaiMenu() {                                   // màn chọn nhân vật: "Nhân vật" → tên, "Môn phái" → phái
+    try {
+      var ten = '', ph = '';
+      Array.prototype.forEach.call(document.querySelectorAll('div,span'), function (e) {
+        if (e.children.length) return; var t = (e.textContent || '').trim(), n = e.nextElementSibling;
+        if (!n) return;
+        if (t === 'Nhân vật') ten = (n.textContent || '').trim(); else if (t === 'Môn phái') ph = (n.textContent || '').trim();
+      });
+      if (ten && PHAI_RE.test(ph)) phaiSave(ten, ph);
+    } catch (e) {}
+  }
+  function phaiHead() {                                   // trong game: chữ phái ở đầu trang (cạnh cấp)
+    try {
+      var h = document.querySelector('header') || document.querySelector('[role=banner]'); if (!h) return '';
+      var els = h.querySelectorAll('div,span');
+      for (var i = 0; i < els.length; i++) { var e = els[i]; if (e.children.length || (e.closest && e.closest('button'))) continue; var t = (e.textContent || '').trim(); if (PHAI_RE.test(t)) return t; }
+    } catch (e) {}
+    return '';
+  }
+  function phaiTen(f) {
+    var s = S(), ten = s && s.name;
+    var ph = (ten && phaiMem()[ten]) || '';
+    if (!ph) { ph = phaiHead(); if (ph) phaiSave(ten, ph); }
+    return ph || PHAI[f] || f || '';
+  }
+  function vanTxt(g0) { return Math.floor((+g0 || 0) / 1e4).toLocaleString('vi-VN') + ' vạn'; }
+  function knbTxt(k) { return ((+k || 0) | 0).toLocaleString('vi-VN') + ' KNB'; }
   var stT = 0;
   function postSt() {
     if (Date.now() - stT < 2000) return; stT = Date.now();
     var st;
     if (vis($('#vliKickOverlay'))) st = { o: 'kicked' };
     else if (vis($('#agPass'))) st = { o: 'dangnhap' };
-    else if (vis($('#csGo'))) st = { o: 'menu' };
+    else if (vis($('#csGo'))) { phaiMenu(); st = { o: 'menu' }; }
     else if (inGame()) {
       var s = S(), dt = s.dt || {}, dtF = dt.day === vnDay();
-      st = { o: 'game', ten: s.name, phaiTen: phaiTen(s.fac), cap: s.lvl | 0, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, dt: [dtF ? dt.today | 0 : 0, 40 + (dtF ? dt.extra | 0 : 0)] };
+      st = { o: 'game', ten: s.name, phaiTen: phaiTen(s.fac), cap: s.lvl | 0, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, knb: s.knb | 0, van: Math.floor((+s.gold || 0) / 1e4), dt: [dtF ? dt.today | 0 : 0, 40 + (dtF ? dt.extra | 0 : 0)] };
     } else return;
     try { window.postMessage({ vlm: 'st', st: st }, '*'); } catch (e) {}
   }
@@ -830,7 +866,7 @@
   }
   function utTele() {
     var s = S(); if (!s) return;
-    try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify({ x: { uyThac: true, ten: s.name, lvl: s.lvl, phai: s.fac, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0 }, actionStatus: 'Đang Ủy Thác' + (cfg.uyThac ? ' (tới ' + (cfg.uyThacDen | 0) + 'h)' : '') })); } catch (e) {}
+    try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify({ x: { uyThac: true, ten: s.name, lvl: s.lvl, phai: phaiTen(s.fac), cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0 }, actionStatus: 'Đang Ủy Thác' + (cfg.uyThac ? ' (tới ' + (cfg.uyThacDen | 0) + 'h)' : '') })); } catch (e) {}
     try { window.postMessage({ vlm: 'st', st: { o: 'uythac', ten: s.name } }, '*'); } catch (e) {}
   }
 
@@ -1337,18 +1373,19 @@
     if (Date.now() - teleT < 4000) return; teleT = Date.now();
     var s = S(), R = g('R'), N = g('NET'); if (!s) return;
     var dt = s.dt || {}, dtF = dt.day === vnDay();
-    var x = { ten: s.name, phai: s.fac, lvl: s.lvl, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, mode: s.mode, act: A.act, gold: s.gold, knb: s.knb,
+    var x = { ten: s.name, phai: phaiTen(s.fac), lvl: s.lvl, cs: (s.rw && s.rw.stat && s.rw.stat.reborn) | 0, mode: s.mode, act: A.act, gold: s.gold, knb: s.knb,
       dtToday: dtF ? dt.today | 0 : 0, dtMax: 40 + (dtF ? dt.extra | 0 : 0), ldt: (s.mats && s.mats.misc && s.mats.misc.ldt) | 0,
       pbCon: pbLeft(), towerBest: s.rw && s.rw.stat && s.rw.stat.towerBest, luaTrai: A.act === 'luaTrai', bossHk: A.act === 'bossHk', bossTg: A.act === 'bossTg',
       bai: (R && R.town) ? 'Thành' : (R && (R.tower || R.tower2)) ? 'Tháp' : (R && R.dg) ? 'Phó bản' : zoneName(zoneNow()), zi: zoneNow(), kills: s.totalKills | 0,
       gbNext: (s.gbState && s.gbState.active && s.gbState.active.hp > 0) ? 0 : ((s.gbState && s.gbState.nextT) || -1),
+      tgOn: bossTgActive() ? 1 : 0, tgSeen: tgSeen(),
       party: partyInfo(), lk: done('lk'), dd: done('dd'), ts: done('ts'), bt: done('bt'), csNeed: csReqLv((s.rw && s.rw.stat && s.rw.stat.reborn) | 0) };
     var gb = s.gbState && s.gbState.active;
     var d = { x: x, actionStatus: A.status, online: !!(N && N.wsConnected), life: R && Math.round(R.life),
       // cho app Android (dải trạng thái)
       bossHoangKim: gb && gb.hp > 0 ? gb.name + ' ' + Math.round(100 * gb.hp / gb.max) + '%' : 'Chưa xuất hiện',
       daTauQuest: 'Dã Tẩu ' + x.dtToday + '/' + x.dtMax + ' · LĐT ' + x.ldt + ' · PB còn ' + x.pbCon,
-      knbSummary: (s.knb | 0).toLocaleString('vi-VN') + ' KNB' };
+      knbSummary: knbTxt(s.knb) + ' · ' + vanTxt(s.gold) };
     try { B.onLiveTelemetry && B.onLiveTelemetry(TAB, JSON.stringify(d)); } catch (e) {}
   }
 
