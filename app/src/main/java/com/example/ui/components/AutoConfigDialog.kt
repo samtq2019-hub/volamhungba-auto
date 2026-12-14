@@ -101,6 +101,7 @@ fun AutoConfigDialog(
     var pauseSecText by remember(tabIndex) { mutableStateOf(currentConfig.pauseSec.toString()) }
     var uyThacTuText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacTu.toString()) }
     var thapTuText by remember(tabIndex) { mutableStateOf(currentConfig.thapTu.toString()) }
+    var thapResetMaxText by remember(tabIndex) { mutableStateOf(currentConfig.thapResetMax.toString()) }
     var hkMaxText by remember(tabIndex) { mutableStateOf(currentConfig.hkMaxPhut.toString()) }
     var csnLvText by remember(tabIndex) { mutableStateOf(currentConfig.csNhanhLv.toString()) }
     var tnStrText by remember(tabIndex) { mutableStateOf(currentConfig.tnStr.toString()) }
@@ -111,6 +112,9 @@ fun AutoConfigDialog(
     var uyThacDenText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacDen.toString()) }
     var dtGoldMaxText by remember(tabIndex) { mutableStateOf(currentConfig.dtGoldMax.toString()) }
     var dtVangTuText by remember(tabIndex) { mutableStateOf(currentConfig.dtVangTu.toString()) }
+    var satCapText by remember(tabIndex) { mutableStateOf(currentConfig.satThuCap.toString()) }
+    var satNgayText by remember(tabIndex) { mutableStateOf(currentConfig.satThuNgay.toString()) }
+    var satGiuText by remember(tabIndex) { mutableStateOf(currentConfig.satThuGiu.toString()) }
     var statusNotice by remember(tabIndex) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(tabIndex, currentConfig.on) {
@@ -137,6 +141,7 @@ fun AutoConfigDialog(
         pauseSec = parseClamped(pauseSecText, 600),
         uyThacTu = parseClamped(uyThacTuText, 23),
         thapTu = parseClamped(thapTuText, 23),
+        thapResetMax = parseClamped(thapResetMaxText, 200),
         hkMaxPhut = parseClamped(hkMaxText, 25),
         csNhanhLv = parseClamped(csnLvText, 300),
         tnStr = parseClamped(tnStrText, 99999),
@@ -145,7 +150,10 @@ fun AutoConfigDialog(
         tnEng = parseClamped(tnEngText, 99999),
         uyThacDen = parseClamped(uyThacDenText, 23),
         dtGoldMax = parseClamped(dtGoldMaxText, 100_000),
-        dtVangTu = parseClamped(dtVangTuText, 100_000)
+        dtVangTu = parseClamped(dtVangTuText, 100_000),
+        satThuCap = parseClamped(satCapText, 90).coerceAtLeast(20),
+        satThuNgay = parseClamped(satNgayText, 1000),
+        satThuGiu = parseClamped(satGiuText, 100_000)
     )
 
     Dialog(onDismissRequest = onDismiss) {
@@ -310,6 +318,8 @@ fun AutoConfigDialog(
                         }
                         Text("Xong Lửa Trại / Boss / Phó bản… auto đưa nhân vật về đúng bãi này. Bãi chưa đủ cấp thì tạm ở bãi tốt nhất.", color = Color(0xFF94A3B8), fontSize = 9.sp)
                         AutoNumberRow("Luyện công tới giờ rồi Leo Tháp (0 = tắt)", thapTuText, "giờ", 23, "hb_thapTu") { thapTuText = it }
+                        AutoCheckRow("🗼 Reset Tháp về tầng 1 trước khi leo (1 lần/ngày, leo lại nhận lại thưởng tầng boss)", draft.thapReset, "hb_thapReset") { draft = draft.copy(thapReset = it) }
+                        if (draft.thapReset) AutoNumberRow("Chỉ Reset khi phí không quá (tới tầng 500: 50 vạn; 501–999: 100; 1000–1999: 150; từ 2000: 200)", thapResetMaxText, "vạn", 200, "hb_thapResetMax") { thapResetMaxText = it }
                         AutoCheckRow("🧲 Chống kẹt: đứng im 15 giây / 15 giây không có quái gần (bản đồ nhỏ không có chấm đỏ) / 2 phút không hạ quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang", draft.chongKet, "hb_chongKet") { draft = draft.copy(chongKet = it) }
                         AutoCheckRow("🐎 Tắt Tự lên ngựa khi đánh Boss (đỡ lên/xuống ngựa liên tục, trễ chiêu)", draft.bossNoRide, "hb_bossNoRide") { draft = draft.copy(bossNoRide = it) }
                         AutoCheckRow("⏱ Tự bỏ Boss HK khi đánh không kịp hạ trước khi boss biến mất (25 phút)", draft.hkBo, "hb_hkBo") { draft = draft.copy(hkBo = it) }
@@ -323,9 +333,10 @@ fun AutoConfigDialog(
                         AutoNumberRow("Đánh Boss HK tối đa (0 = không giới hạn)", hkMaxText, "phút", 25, "hb_hkMax") { hkMaxText = it }
                     }
                     HbSection("Theo giờ – ưu tiên cao nhất") {
-                        AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 1) – tự dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
-                        AutoCheckRow("🔥 Lửa Trại (ưu tiên 2) – 00, 03 … 21 giờ, 30 phút ở Quảng Trường Ba Lăng Huyện", draft.luaTrai, "hb_luaTrai") { draft = draft.copy(luaTrai = it) }
-                        AutoCheckRow("🌍 Boss Thế Giới (ưu tiên 3) – top 10 sát thương có quà", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
+                        AutoCheckRow("🌍 Boss Thế Giới (ưu tiên 1) – top 10 sát thương có quà; đang Boss HK / Lửa Trại cũng đi, xong quay lại", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
+                        AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 2) – tự dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
+                        AutoCheckRow("🔥 Lửa Trại (ưu tiên 3) – 00, 03 … 21 giờ, 30 phút ở Quảng Trường Ba Lăng Huyện", draft.luaTrai, "hb_luaTrai") { draft = draft.copy(luaTrai = it) }
+                        Text("Tới giờ: Phó bản, CS nhanh, Leo Tháp, Nhiệm Vụ bỏ ngay (không mất lượt), về Luyện Công rồi đi. Sát Thủ, Boss tuần, Tông Sư đã trừ lượt nên đánh nốt rồi mới đi.", color = Color(0xFF94A3B8), fontSize = 9.sp)
                     }
                     HbSection("📜 Dã Tẩu – bỏ nhiệm vụ nộp nhiều tiền vạn") {
                         AutoCheckRow("Tự đổi nhiệm vụ \"Nộp … lượng\" đắt (đổi ngay khi giao, giữ chuỗi, không Hủy)", draft.dtBoGold, "hb_dtBoGold") { draft = draft.copy(dtBoGold = it) }
@@ -333,6 +344,12 @@ fun AutoConfigDialog(
                         AutoNumberRow("Dùng 10 vạn để đổi khi nhiệm vụ đòi hơn (0 = không bao giờ)", dtVangTuText, "vạn", 100_000, "hb_dtVangTu") { dtVangTuText = it }
                         AutoCheckRow("Đổi bằng 1 Lệnh Bài Dã Tẩu (hết lệnh mà không được dùng tiền vạn thì để nguyên nhiệm vụ, không hủy)", draft.dtDoiLdt, "hb_dtDoiLdt") { draft = draft.copy(dtDoiLdt = it) }
                         AutoCheckRow("Gặp nhiệm vụ cần tiền vạn là đổi bằng 1 Lệnh Bài (kể cả nhiệm vụ rẻ, hết lệnh thì như trên)", draft.dtLdtMoi, "hb_dtLdtMoi") { draft = draft.copy(dtLdtMoi = it) }
+                    }
+                    HbSection("🗡 Sát Thủ – gọi bằng Lệnh Bài Sát Thủ, hạ trong 150 giây") {
+                        AutoCheckRow("Tự gọi Sát Thủ (lúc rảnh, không có boss / Lửa Trại / phó bản)", draft.satThu, "hb_satThu") { draft = draft.copy(satThu = it) }
+                        AutoNumberRow("Cấp Sát Thủ (20–90; trốn thoát 2 lần thì hạ 1 bậc trong ngày)", satCapText, "cấp", 90, "hb_satThuCap") { satCapText = it }
+                        AutoNumberRow("Số lệnh dùng mỗi ngày (0 = dùng tới khi còn số giữ lại)", satNgayText, "lệnh", 1000, "hb_satThuNgay") { satNgayText = it }
+                        AutoNumberRow("Luôn giữ lại", satGiuText, "lệnh", 100_000, "hb_satThuGiu") { satGiuText = it }
                     }
                     HbSection("Hằng ngày") {
                         AutoCheckRow("Nhận Điểm danh", draft.diemDanh, "hb_diemDanh") { draft = draft.copy(diemDanh = it) }

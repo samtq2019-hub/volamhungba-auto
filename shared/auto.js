@@ -27,10 +27,12 @@
     autoCs: false,                          // tự Chuyển Sinh khi đủ cấp
     partyRole: 'OFF', partyLeader: '', partyInvite: '',
     uyThac: false, uyThacTu: 23, uyThacDen: 7,
-    dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, dtVangTu: 0, dtLdtMoi: false,   // dtLdtMoi: nhiệm vụ cần tiền vạn nào cũng đổi bằng Lệnh Bài trước (hết Lệnh Bài thì như cũ)
+    dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, dtVangTu: 0, dtLdtMoi: false,
+    satThu: false, satThuCap: 90, satThuNgay: 3, satThuGiu: 0,   // Sát Thủ (tab Sát Thủ trong bảng Nhiệm vụ): gọi bằng Lệnh Bài, hạ trong 150 giây; satThuNgay 0 = dùng tới khi còn satThuGiu lệnh   // dtLdtMoi: nhiệm vụ cần tiền vạn nào cũng đổi bằng Lệnh Bài trước (hết Lệnh Bài thì như cũ)
       // Dã Tẩu: nhiệm vụ 'Nộp … lượng' ≤ dtGoldMax vạn thì để game nộp; đắt hơn thì đổi: bằng 10 vạn khi nhiệm vụ đòi hơn dtVangTu vạn (0 = không bao giờ dùng tiền vạn để đổi), còn lại bằng 1 Lệnh Bài (dtDoiLdt); luôn giữ chuỗi)   // tự Ủy Thác từ giờ uyThacTu tới giờ uyThacDen (giờ VN, tối đa 12 giờ/ngày theo luật game); hết giờ tự vào lại game nhận thưởng   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
     farmMap: -2,                            // bãi Luyện Công: -2 = giữ bãi đang chọn trong game, -1 = theo cấp (bãi tốt nhất), 0..21 = bãi cố định (ZONES của game)
     thapTu: 0,                              // Luyện công tới giờ này (giờ VN) rồi Leo Tháp tới khi gục; 0 = tắt
+    thapReset: false, thapResetMax: 50,     // trước khi Leo Tháp: Reset Tháp về tầng 1 (1 lần/ngày, phí 50–200 vạn theo kỷ lục) nếu phí ≤ thapResetMax vạn – leo lại để nhận lại thưởng tầng boss
     chongKet: true,
     bossNoRide: true,
     hkBo: true,                             // Boss HK đánh không kịp hạ trước khi boss biến mất (25 phút) → bỏ, về luyện công
@@ -172,8 +174,26 @@
     var a = await ttSet('#tDt', true), b = await ttSet('#tLdt', true);
     if (a && b) { A.dtTogKey = key; log('[Dã Tẩu] Bật "Dã Tẩu tự trả / nhận" + "Tự dùng Lệnh Bài Dã Tẩu khi hết lượt" (còn ' + ((s.mats && s.mats.misc && s.mats.misc.ldt) | 0) + ' lệnh)'); }
   }
+  // Reset Tháp (tab Tháp trong Hoạt Động, chỉ hiện khi đang ở ngoài tháp): game hỏi lại bằng hộp xác nhận → tạm cho "Đồng ý"
+  async function thapReset() {
+    if (!cfg.thapReset || done('thapReset')) return;
+    var s = S(); if (!s || s.mode === 'tower') return;
+    setDone('thapReset');                                   // thử 1 lần/ngày, dù được hay không
+    try {
+      if (!(await openAct('Tháp'))) return;
+      var b = bodyBtns(/Reset về Tầng 1/i)[0];
+      if (!b) { log('[Tháp] Không thấy nút Reset (hôm nay đã reset hoặc đang trong tháp) → leo tiếp'); return; }
+      var m = txt(b).match(/([\d.,]+)\s*vạn/), fee = m ? parseFloat(m[1].replace(',', '.')) : 0, gold0 = +s.gold || 0;
+      if (!fee || fee > (+cfg.thapResetMax || 0)) { log('[Tháp] Phí Reset ' + (fee || '?') + ' vạn lượng > giới hạn ' + (+cfg.thapResetMax || 0) + ' vạn → không reset'); return; }
+      if (gold0 < fee * 1e4) { log('[Tháp] Không đủ ' + fee + ' vạn lượng để Reset → leo tiếp'); return; }
+      var oc = window.confirm; window.confirm = function () { return true; };
+      try { b.click(); await sl(1500); } finally { window.confirm = oc; }
+      var spent = gold0 - (+S().gold || 0);
+      log(spent > 0 ? '[Tháp] Đã Reset Tháp về tầng 1 (−' + Math.round(spent / 1e4) + ' vạn lượng) → leo lại để nhận lại thưởng tầng boss' : '[Tháp] Bấm Reset nhưng tiền chưa đổi – kiểm tra lại trong tab Tháp');
+    } finally { await closeModal(); }
+  }
   async function goMain(why) {
-    if (thapWant()) { A.thapRun = true; return setMode('tower', 'tới giờ Leo Tháp'); }
+    if (thapWant()) { A.thapRun = true; await thapReset(); return setMode('tower', 'tới giờ Leo Tháp'); }
     var mm = mainMode();
     if (mm === 'farm') return goFarm(why);
     if (mm !== cfg.main && A.mmLog !== mm) { A.mmLog = mm; log('[CS nhanh] Đủ cấp dừng → chạy Nhiệm Vụ / Dã Tẩu tới khi đủ cấp Chuyển Sinh'); }
@@ -558,8 +578,63 @@
       dgOut().then(function () { CSN.outBusy = false; }, function () { CSN.outBusy = false; });
     } catch (e) { CSN.outBusy = false; }
   }
-  function startAct(k, ms) { A.act = k; A.actT = Date.now(); A.actMax = ms || 0; }
+  // ---------- Sát Thủ (14/12 user): thanh dưới "Nhiệm vụ" → tab "Sát Thủ" → nút "Cấp 20" … "Cấp 90" (1 Lệnh Bài, 150 giây) ----------
+  function satKey() { var s = S(); return 'vlhb_sat_' + (s ? s.name : '') + '_' + vnDay(); }
+  function satCount() { try { return parseInt(localStorage.getItem(satKey()) || '0', 10) || 0; } catch (e) { return 0; } }
+  function satInc() { try { localStorage.setItem(satKey(), String(satCount() + 1)); } catch (e) {} }
+  function satBtns(re) { return Array.prototype.filter.call(document.querySelectorAll('button'), function (x) { return vis(x) && re.test(txt(x)); }); }
+  function satVal(label) {                                  // ô "Lệnh Bài Sát Thủ" / "Đã hạ" / "Trốn thoát": số nằm ở ô kế bên
+    var e = Array.prototype.find.call(document.querySelectorAll('div,span,td,dt,b'), function (x) { return !x.children.length && txt(x) === label && vis(x); });
+    var v = e && e.nextElementSibling ? txt(e.nextElementSibling) : ''; var m = v.match(/\d+/); return m ? parseInt(m[0], 10) : -1;
+  }
+  async function satOpen() {
+    var t = satBtns(/^Sát Thủ$/)[0];
+    if (!t) { var nv = satBtns(/^Nhiệm vụ$/)[0]; if (!nv) return false; nv.click(); await sl(700); t = satBtns(/^Sát Thủ$/)[0]; }
+    if (!t) return false; t.click(); await sl(600);
+    return satVal('Lệnh Bài Sát Thủ') >= 0;
+  }
+  function satBusy() { return Array.prototype.some.call(document.querySelectorAll('div,span'), function (x) { return !x.children.length && /Đang truy sát/.test(txt(x)) && vis(x); }); }
+  function satCap() { var c = Math.min(90, Math.max(20, Math.round((cfg.satThuCap | 0 || 90) / 10) * 10)); return Math.max(20, c - 10 * ((A.satDown || {})[vnDay()] | 0)); }
+  async function taskSatThu(now) {
+    if (!cfg.satThu || now < (A.satNextT || 0)) return false;
+    var lim = cfg.satThuNgay | 0; if (lim > 0 && satCount() >= lim) return false;
+    A.satNextT = now + 60e3;
+    var u0 = uiSnap(), went = false;
+    try {
+      if (!(await satOpen())) { log('[Sát Thủ] Không mở được tab Sát Thủ (thanh dưới "Nhiệm vụ") – thử lại sau 1 phút'); return false; }
+      var tok = satVal('Lệnh Bài Sát Thủ'), giu = Math.max(0, cfg.satThuGiu | 0);
+      if (tok <= giu) { A.satNextT = now + 30 * 60e3; log('[Sát Thủ] Còn ' + tok + ' Lệnh Bài (giữ lại ' + giu + ') – không gọi'); return false; }
+      if (satBusy()) { went = true; }
+      else {
+        var sm = S(); if (sm && sm.mode !== 'farm' && !(await setMode('farm', 'gọi Sát Thủ ở bãi luyện công'))) { log('[Sát Thủ] Chưa đổi được sang Luyện công – thử lại sau 1 phút'); return false; }
+        if (!(await satOpen())) return false;
+        var cap = satCap(), b = satBtns(new RegExp('^Cấp ' + cap + '$')).filter(function (x) { return !x.disabled; })[0];
+        if (!b) { log('[Sát Thủ] Không thấy nút "Cấp ' + cap + '" (hoặc đang khóa)'); return false; }
+        A.satHa0 = satVal('Đã hạ'); A.satTron0 = satVal('Trốn thoát'); A.satCapNow = cap;
+        b.click(); await sl(1200);
+        went = satBusy() || satVal('Lệnh Bài Sát Thủ') === tok - 1;
+        if (went) { satInc(); log('[Sát Thủ] Gọi Sát Thủ cấp ' + cap + ' (còn ' + (tok - 1) + ' Lệnh Bài, hôm nay lần ' + satCount() + (lim > 0 ? '/' + lim : '') + ')'); }
+        else log('[Sát Thủ] Bấm "Cấp ' + cap + '" nhưng game không gọi Sát Thủ');
+      }
+    } finally { await uiRestore(u0); }
+    if (went) { startAct('satThu', 170e3); A.satChkT = now; }
+    return went;
+  }
+  async function satDone() {                                 // true khi trận Sát Thủ đã xong (hạ hoặc trốn)
+    var u0 = uiSnap(), r = null;
+    try { if (await satOpen() && !satBusy()) r = { ha: satVal('Đã hạ'), tron: satVal('Trốn thoát') }; } finally { await uiRestore(u0); }
+    return r;
+  }
+  function startAct(k, ms) { A.act = k; A.actT = Date.now(); A.actMax = ms || 0; A.satWaitLog = 0; A.btWaitLog = 0; }
   // (14/12 user) đang đánh boss / Lửa Trại mà game chuyển về Nhiệm Vụ (Dã Tẩu tự chạy) → nhân vật bỏ boss đi làm nhiệm vụ. Đổi lại Luyện công.
+  async function farmTry(why) { for (var i = 0; i < 3; i++) { if (await setMode('farm', why)) return true; await sl(800); } return false; }   // (0.9.33) đổi Luyện công trước khi dịch chuyển: thử 3 lần
+  // 15/12 user: tới giờ boss / Lửa Trại thì việc gì bỏ không mất lượt (phó bản, CS nhanh, Tháp, Nhiệm Vụ) là bỏ ngay → về Luyện công → đi boss
+  async function bossLeave(why) {
+    var R = g('R'), s0 = S();
+    if (s0 && s0.mode === 'tower') log('[' + why + '] Rời Tháp (không mất gì, lần sau leo tiếp từ kỷ lục − 4)');
+    else if (R && R.dg) { log('[' + why + '] Rời phó bản đang đánh (phó bản chỉ trừ lượt khi qua hết ải, không mất lượt)'); try { await dgOut(); } catch (e) {} }
+    return farmTry(why);
+  }
   async function bossKeepFarm(tag, now) {
     var sm = S(); if (!sm || sm.mode === 'farm' || userBusy() || now - (A.bmT || 0) < 8e3) return false;
     A.bmT = now; var from = sm.mode;
@@ -899,7 +974,7 @@
       function tgNew() { return !!tgA && A.tgKey !== 'tg' + (tgA.roundId || tgA.spawnAt || tgA.name) && !tgTooHigh(tgA); }
 
       // Ủy Thác theo giờ (đợi xong tầng phó bản / tháp)
-      if (cfg.uyThac && utInWin() && !done(utKey()) && !inDg && !userBusy() && !ltOn && !hkNew() && A.act !== 'bossHk') { await utStart(); return; }
+      if (cfg.uyThac && utInWin() && !done(utKey()) && !inDg && !userBusy() && !ltOn && !hkNew() && !tgNew() && A.act !== 'bossHk' && A.act !== 'bossTg') { await utStart(); return; }
 
       // Chuyển Sinh ưu tiên: đủ cấp là làm ngay (kể cả đang Lửa Trại / đánh boss), chỉ đợi khi đang ở trong phó bản / tầng tháp hoặc bạn đang thao tác
       if (cfg.autoCs && !inDg && !userBusy() && csReady()) { if (await taskCs()) return; }
@@ -970,9 +1045,20 @@
             if (!(await csnEnter()) && CSN.enterFail >= 3) { A.csnPauseUntil = now + 60e3; CSN.enterFail = 0; await endAct('CS nhanh: 3 lần không vào được phó bản, thử lại sau 1 phút'); }
             return;
           }
+        } else if (A.act === 'satThu') {
+          if (s.mode !== 'farm' && !userBusy() && now - (A.bmT || 0) >= 8e3) { A.bmT = now; await setMode('farm', 'đang đánh Sát Thủ'); }
+          var satEnd = now - A.actT > 25e3 && now - (A.satChkT || 0) > 10e3 && !userBusy() ? (A.satChkT = now, await satDone()) : null;
+          if (satEnd || now - A.actT > A.actMax) {
+            var tron = satEnd && A.satTron0 >= 0 && satEnd.tron > A.satTron0, d = vnDay();
+            if (tron) { A.satFail = A.satFail || {}; var fk = d + ':' + A.satCapNow; A.satFail[fk] = (A.satFail[fk] | 0) + 1;
+              if (A.satFail[fk] >= 2 && A.satCapNow > 20) { A.satDown = A.satDown || {}; A.satDown[d] = (A.satDown[d] | 0) + 1; log('[Sát Thủ] Cấp ' + A.satCapNow + ' trốn thoát 2 lần → hôm nay gọi cấp ' + satCap()); } }
+            await endAct(satEnd ? (tron ? 'Sát Thủ cấp ' + A.satCapNow + ' trốn thoát' : 'đã hạ Sát Thủ cấp ' + A.satCapNow) : 'hết 170 giây'); return;
+          }
+          if ((tgNew() || hkNew() || ltWant) && !A.satWaitLog) { A.satWaitLog = 1; log('[Sát Thủ] ' + (tgNew() ? 'Boss Thế Giới xuất hiện' : hkNew() ? 'Boss Hoàng Kim xuất hiện' : 'Tới giờ Lửa Trại') + ' → đánh nốt Sát Thủ (bỏ dở là mất Lệnh Bài) rồi đi ngay'); }
+          st('Đang đánh Sát Thủ cấp ' + (A.satCapNow || '?') + ((tgNew() || hkNew() || ltWant) ? ' – xong là đi boss' : '')); return;
         } else if (A.act === 'bossTuan' || A.act === 'tongSu') {
-          if (tgNew() || hkNew() || ltWant) { log('[Auto] ' + (tgNew() ? 'Boss Thế Giới xuất hiện' : hkNew() ? 'Boss Hoàng Kim xuất hiện' : 'Tới giờ Lửa Trại') + ' → bỏ ' + (A.act === 'bossTuan' ? 'Boss tuần' : 'Tông Sư')); A.act = ''; }
-          else if (now - A.actT > A.actMax) { await endAct(A.act === 'bossTuan' ? 'xong Boss tuần' : 'xong Tông Sư'); return; }
+          if ((tgNew() || hkNew() || ltWant) && !A.btWaitLog) { A.btWaitLog = 1; log('[Auto] ' + (tgNew() ? 'Boss Thế Giới xuất hiện' : hkNew() ? 'Boss Hoàng Kim xuất hiện' : 'Tới giờ Lửa Trại') + ' → đánh nốt ' + (A.act === 'bossTuan' ? 'Boss tuần' : 'Tông Sư') + ' (đã trừ lượt) rồi đi'); }
+          if (now - A.actT > A.actMax) { await endAct(A.act === 'bossTuan' ? 'xong Boss tuần' : 'xong Tông Sư'); return; }
           else { st('Đang đánh ' + (A.act === 'bossTuan' ? 'Boss tuần' : 'Tông Sư')); return; }
         }
       }
@@ -981,9 +1067,8 @@
 
       // 0) Boss Thế Giới (to nhất) – ưu tiên số 1, bỏ hết kể cả Boss HK / Lửa Trại / phó bản đang đánh
       if (tgNew()) {
-        var Rq = g('R'); if (Rq && Rq.dg) { try { await dgOut(); } catch (eO) {} }
         A.actKey = 'tg' + (tgA.roundId || tgA.spawnAt || tgA.name); A.tgKey = A.actKey;
-        if (!(await setMode('farm', 'Boss Thế Giới'))) log('[Boss TG] Chưa đổi được sang Luyện công (đang ' + (S().mode || '?') + ') – vẫn dịch chuyển, sẽ đổi lại khi tới boss');
+        if (!(await bossLeave('Boss TG'))) log('[Boss TG] 3 lần chưa đổi được sang Luyện công (đang ' + (S().mode || '?') + ') – vẫn dịch chuyển, sẽ đổi lại khi tới boss');
         var went = false;
         if (await openAct('Boss Thế Giới')) {
           var bt = $('#wb16Tp'); if (!vis(bt) || bt.disabled) bt = bodyBtns(/Dịch Chuyển|Tới|Đến|Tham chiến|Tham gia|Khiêu chiến|Vào/i).filter(function (x) { return x.id !== 'wb16OpenSummaryBtn'; })[0];
@@ -996,7 +1081,7 @@
       // 1) Boss Hoàng Kim (mỗi 30 phút, tồn tại 25 phút) – ưu tiên 2, kể cả đang Lửa Trại
       if (hkNew()) {                                   // ưu tiên 1: bỏ hết (cả lượt Phó bản / tầng Tháp đang đánh)
         A.actKey = 'hk' + (gbA.spawnTime || gbA.expireT || gbA.name); A.hkKey = A.actKey;
-        if (!(await setMode('farm', 'Boss Hoàng Kim'))) log('[Boss HK] Chưa đổi được sang Luyện công (đang ' + (S().mode || '?') + ') – vẫn dịch chuyển, sẽ đổi lại khi tới boss');
+        if (!(await bossLeave('Boss HK'))) log('[Boss HK] 3 lần chưa đổi được sang Luyện công (đang ' + (S().mode || '?') + ') – vẫn dịch chuyển, sẽ đổi lại khi tới boss');
         if (await openAct('Boss Hoàng Kim')) { var tb2 = $('#bGbTele'); if (tb2) { tb2.click(); await sl(1500); } else log('[Boss HK] Không thấy nút Dịch Chuyển'); }
         await closeModal(); startAct('bossHk');
         log('[Boss HK] Dịch chuyển tới ' + gbA.name + (gbA.spawnName ? ' tại ' + gbA.spawnName : '')); return;
@@ -1005,7 +1090,7 @@
       if (ltWant) {                                    // ưu tiên 2: bỏ hết
         if (Date.now() - (A.ltTryT || 0) < 45e3) { st('Chờ quay lại Lửa Trại'); return; }   // đang giờ Lửa Trại: không làm việc khác
         A.ltBack = false; A.ltTryT = Date.now();
-        await setMode('farm', 'Lửa Trại');
+        await bossLeave('Lửa Trại');
         if (await openAct('Lửa Trại')) { var lb = $('#bLuaTraiGo'); if (lb && vis(lb)) { lb.click(); await sl(1500); } else log('[Lửa Trại] Không thấy nút Tới Quảng Trường'); }
         await closeModal(); setDone(luaTraiKey()); startAct('luaTrai'); log('[Lửa Trại] Tới Quảng Trường Ba Lăng Huyện (tới phút 30)'); return;
       }
@@ -1017,6 +1102,7 @@
       await taskGift(); await taskHongBao(); await taskLinhKhi(); await taskLdt();
       if (await taskTongSu()) return;
       if (await taskBossTuan()) return;
+      if (!inDg && !ltOn && !csnOn() && (s.mode === 'farm' || s.mode === 'quest') && await taskSatThu(now)) return;   // 5a) Sát Thủ
       // 5b) CS nhanh (sau Chuyển Sinh, cấp còn thấp)
       if (csnOn() && !inDg && !pbDue()) {
         CSN.selfOut = true;
@@ -1033,7 +1119,7 @@
         A.thapRun = false; setDone('thap'); log('[Tháp] Đã gục ở Tháp (kỷ lục tầng ' + ((s.rw && s.rw.stat && s.rw.stat.towerBest) | 0) + ') → về luyện công');
         await goFarm('xong Leo Tháp'); return;
       }
-      if (thapWant() && s.mode !== 'tower') { A.thapRun = true; log('[Tháp] Tới ' + (cfg.thapTu | 0) + 'h → Leo Tháp'); await setMode('tower', 'tới giờ Leo Tháp'); return; }
+      if (thapWant() && s.mode !== 'tower') { A.thapRun = true; log('[Tháp] Tới ' + (cfg.thapTu | 0) + 'h → Leo Tháp'); await thapReset(); await setMode('tower', 'tới giờ Leo Tháp'); return; }
       // 8) chế độ chính (đặt lúc mới bật auto; sau đó để game tự chuyển, vd Nhiệm Vụ xong thì về Luyện Công)
       if (!A.lastMainSet) { A.lastMainSet = now; await goMain('chế độ chính'); return; }
       // 9) đang Luyện Công mà đứng ở thành (sau Lửa Trại…) / sai bãi → về bãi

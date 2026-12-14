@@ -144,6 +144,8 @@ data class AutoConfig(
     val moHongBao: Boolean = false,
     val hbBai: Int = -2,            // Hùng Bá: bãi Luyện Công (-2 giữ bãi game, -1 theo cấp, 0..21)
     val thapTu: Int = 0,
+    val thapReset: Boolean = false,
+    val thapResetMax: Int = 50,
     val chongKet: Boolean = true,
     val bossNoRide: Boolean = true,
     val hkBo: Boolean = true,
@@ -173,6 +175,10 @@ data class AutoConfig(
     val dtDoiLdt: Boolean = true,
     val dtVangTu: Int = 0,
     val dtLdtMoi: Boolean = false,
+    val satThu: Boolean = false,
+    val satThuCap: Int = 90,
+    val satThuNgay: Int = 3,
+    val satThuGiu: Int = 0,
     val ruongPdMin: Int = 300,
     val ldtSo: Int = 0,
     val tongSu: Boolean = true,
@@ -207,6 +213,8 @@ data class AutoConfig(
         o.put("afterDailyFarm", afterDailyFarm)
         o.put("farmMap", hbBai.coerceIn(-2, 21))
         o.put("thapTu", thapTu.coerceIn(0, 23))
+        o.put("thapReset", thapReset)
+        o.put("thapResetMax", thapResetMax.coerceIn(0, 200))
         o.put("chongKet", chongKet)
         o.put("bossNoRide", bossNoRide)
         o.put("hkBo", hkBo)
@@ -279,6 +287,10 @@ data class AutoConfig(
         o.put("dtDoiLdt", dtDoiLdt)
         o.put("dtVangTu", dtVangTu.coerceAtLeast(0))
         o.put("dtLdtMoi", dtLdtMoi)
+        o.put("satThu", satThu)
+        o.put("satThuCap", satThuCap.coerceIn(20, 90))
+        o.put("satThuNgay", satThuNgay.coerceAtLeast(0))
+        o.put("satThuGiu", satThuGiu.coerceAtLeast(0))
         o.put("ruongPdMin", ruongPdMin.coerceAtLeast(0))
         o.put("ldtSo", ldtSo.coerceIn(0, 5))
         o.put("tongSu", tongSu)
@@ -671,6 +683,8 @@ data class AutoConfig(
                 moHongBao = o.optBoolean("moHongBao", DEF.moHongBao),
                 hbBai = o.optInt("farmMap", DEF.hbBai).coerceIn(-2, 21),
                 thapTu = o.optInt("thapTu", DEF.thapTu).coerceIn(0, 23),
+                thapReset = o.optBoolean("thapReset", DEF.thapReset),
+                thapResetMax = o.optInt("thapResetMax", DEF.thapResetMax).coerceIn(0, 200),
                 chongKet = o.optBoolean("chongKet", DEF.chongKet),
                 bossNoRide = o.optBoolean("bossNoRide", DEF.bossNoRide),
                 hkBo = o.optBoolean("hkBo", DEF.hkBo),
@@ -700,6 +714,10 @@ data class AutoConfig(
                 dtDoiLdt = o.optBoolean("dtDoiLdt", DEF.dtDoiLdt),
                 dtVangTu = o.optInt("dtVangTu", DEF.dtVangTu).coerceAtLeast(0),
                 dtLdtMoi = o.optBoolean("dtLdtMoi", DEF.dtLdtMoi),
+                satThu = o.optBoolean("satThu", DEF.satThu),
+                satThuCap = o.optInt("satThuCap", DEF.satThuCap).coerceIn(20, 90),
+                satThuNgay = o.optInt("satThuNgay", DEF.satThuNgay).coerceAtLeast(0),
+                satThuGiu = o.optInt("satThuGiu", DEF.satThuGiu).coerceAtLeast(0),
                 ruongPdMin = o.optInt("ruongPdMin", DEF.ruongPdMin).coerceAtLeast(0),
                 ldtSo = o.optInt("ldtSo", DEF.ldtSo).coerceIn(0, 5),
                 tongSu = o.optBoolean("tongSu", DEF.tongSu),
