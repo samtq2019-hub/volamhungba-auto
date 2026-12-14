@@ -27,7 +27,8 @@
     autoCs: false,                          // tự Chuyển Sinh khi đủ cấp
     partyRole: 'OFF', partyLeader: '', partyInvite: '',
     uyThac: false, uyThacTu: 23, uyThacDen: 7,
-    dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true,   // Dã Tẩu: đổi nhiệm vụ 'Nộp … lượng' đắt hơn dtGoldMax vạn (ưu tiên 1 Lệnh Bài, hết thì 10 vạn; luôn giữ chuỗi)   // tự Ủy Thác từ giờ uyThacTu tới giờ uyThacDen (giờ VN, tối đa 12 giờ/ngày theo luật game); hết giờ tự vào lại game nhận thưởng   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
+    dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, dtVangTu: 0, dtLdtMoi: false,   // dtLdtMoi: nhiệm vụ cần tiền vạn nào cũng đổi bằng Lệnh Bài trước (hết Lệnh Bài thì như cũ)
+      // Dã Tẩu: nhiệm vụ 'Nộp … lượng' ≤ dtGoldMax vạn thì để game nộp; đắt hơn thì đổi: bằng 10 vạn khi nhiệm vụ đòi hơn dtVangTu vạn (0 = không bao giờ dùng tiền vạn để đổi), còn lại bằng 1 Lệnh Bài (dtDoiLdt); luôn giữ chuỗi)   // tự Ủy Thác từ giờ uyThacTu tới giờ uyThacDen (giờ VN, tối đa 12 giờ/ngày theo luật game); hết giờ tự vào lại game nhận thưởng   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
     farmMap: -2,                            // bãi Luyện Công: -2 = giữ bãi đang chọn trong game, -1 = theo cấp (bãi tốt nhất), 0..21 = bãi cố định (ZONES của game)
     thapTu: 0,                              // Luyện công tới giờ này (giờ VN) rồi Leo Tháp tới khi gục; 0 = tắt
     chongKet: true,
@@ -738,7 +739,9 @@
       if (!fromHook && Date.now() - DTW.t < 1500) return;
       var s = S(), dt = s.dt, task = dt && dt.task; if (!task || task.t !== 'gold') return;
       var lim = Math.max(0, +cfg.dtGoldMax || 0) * 10000, cost = +task.cost || 0;
-      if (cost <= lim) return;
+      var ldtMoi = !!cfg.dtLdtMoi, ldt0 = (s.mats && s.mats.misc && s.mats.misc.ldt) | 0;
+      if (cost <= 0) return;
+      if (cost <= lim && !(ldtMoi && ldt0 > 0)) return;   // nhiệm vụ rẻ: để game tự nộp, trừ khi bật 'cần tiền vạn là đổi bằng Lệnh Bài' và còn Lệnh Bài
       var R = g('R'); if (R && (R.tkBattle || R.ctcBattle || R.dautruong || R.tyvo || R.pvpMatch || R.soloMatch)) return;
       var now = Date.now(); DTW.hist = DTW.hist.filter(function (t) { return now - t < 60e3; });
       if (DTW.hist.length >= 15) return;   // phòng lặp: tối đa 15 lần đổi / phút
@@ -747,13 +750,17 @@
       var vanStr = (Math.round(cost / 1000) / 10).toLocaleString('vi-VN') + ' vạn', ok = false, how = '';
       DTW.inSwap = true;
       try {
-        // ưu tiên đổi bằng 10 vạn (rẻ hơn nộp, giữ Lệnh Bài để tăng lượt); nhiệm vụ ≤ 10 vạn hoặc không còn đủ 10 vạn thì mới dùng Lệnh Bài
-        var canG = typeof swapG === 'function' && cost > SWAP_GOLD && (s.gold || 0) >= SWAP_GOLD;
-        if (canG) { ok = !!swapG(); how = '10 vạn lượng (giữ Lệnh Bài)'; }
-        if (!ok && cfg.dtDoiLdt !== false && ldt > 0 && typeof swapL === 'function') { ok = !!swapL(); how = '1 Lệnh Bài (còn ' + (ldt - 1) + ')' + (cost > SWAP_GOLD ? ' – không đủ 10 vạn' : ''); }
+        // (14/12 theo user) chỉ dùng tiền vạn để đổi khi nhiệm vụ đòi hơn mức user đặt (dtVangTu vạn; 0 = không bao giờ), còn lại đổi bằng Lệnh Bài
+        var vangTu = Math.max(0, +cfg.dtVangTu || 0) * 10000;
+        // (14/12 theo user) tùy chọn dtLdtMoi: gặp nhiệm vụ cần tiền vạn là đổi bằng Lệnh Bài trước
+        if (ldtMoi && ldt > 0 && typeof swapL === 'function') { ok = !!swapL(); how = '1 Lệnh Bài (còn ' + (ldt - 1) + ', đang bật đổi bằng Lệnh Bài khi cần tiền vạn)'; }
+        var canG = !ok && cost > lim && typeof swapG === 'function' && vangTu > 0 && cost > vangTu && cost > SWAP_GOLD && (s.gold || 0) >= SWAP_GOLD;
+        if (canG) { ok = !!swapG(); how = '10 vạn lượng (nhiệm vụ đòi hơn ' + (vangTu / 10000) + ' vạn, giữ Lệnh Bài)'; }
+        if (!ok && cost > lim && cfg.dtDoiLdt !== false && ldt > 0 && typeof swapL === 'function') { ok = !!swapL(); how = '1 Lệnh Bài (còn ' + (ldt - 1) + ')'; }
       } finally { DTW.inSwap = false; }
       if (ok) { DTW.hist.push(now); log('[Dã Tẩu] Bỏ nhiệm vụ nộp ' + vanStr + ' → đổi bằng ' + how + ', giữ chuỗi'); dtGoldCheck(true); return; }   // nhiệm vụ mới lại là nộp tiền đắt → đổi tiếp ngay (tối đa 15 lần/phút)
-      if (now - DTW.warnT > 30 * 60e3) { DTW.warnT = now; log('[Dã Tẩu] Nhiệm vụ nộp ' + vanStr + ' nhưng không đổi được (hết Lệnh Bài' + (cfg.dtDoiLdt === false ? ' / tắt dùng Lệnh Bài' : '') + ' và không đủ 10 vạn) – auto không hủy để giữ chuỗi'); }
+      if (cost <= lim) return;   // nhiệm vụ rẻ mà không đổi được: để game tự nộp như thường
+      if (now - DTW.warnT > 30 * 60e3) { DTW.warnT = now; log('[Dã Tẩu] Nhiệm vụ nộp ' + vanStr + ' nhưng không đổi được (' + (cfg.dtDoiLdt === false ? 'tắt dùng Lệnh Bài' : 'hết Lệnh Bài') + (+cfg.dtVangTu > 0 ? ', nhiệm vụ không đòi hơn ' + (+cfg.dtVangTu) + ' vạn hoặc không đủ 10 vạn' : ', đang đặt không dùng tiền vạn để đổi') + ') – auto không hủy để giữ chuỗi'); }
     } catch (e) { DTW.inSwap = false; }
   }
   // Gắn ngay sau hàm giao nhiệm vụ mới của game (dtNew): nhiệm vụ nộp tiền đắt bị đổi trước khi game kịp tự nộp
@@ -1143,17 +1150,18 @@
     var reach = (O && O.g && typeof same === 'function') ? en.filter(function (e) { return same(H.x, H.y, e.x, e.y); }).length : en.length;
     var near = en.filter(function (e) { return Math.hypot(e.x - H.x, e.y - H.y) < 700; }).length;
     var why = '';
-    // đứng im 20 giây (không di chuyển, không hạ quái): 1) kiểm tra ô Tự đánh – tắt thì bật lại rồi theo dõi tiếp; 2) còn tự đánh mà vẫn đứng → đổi bãi 2 lần (lần 1 có thể còn lag)
-    if (idle > 20e3 && moved < 40) {
+    // (0.9.27, theo user 14/12) kẹt map thì bản đồ nhỏ không còn chấm đỏ của quái → phản ứng sau 15 giây (trước 20–45 giây)
+    // đứng im 15 giây (không di chuyển, không hạ quái): 1) kiểm tra ô Tự đánh – tắt thì bật lại rồi theo dõi tiếp; 2) còn tự đánh mà vẫn đứng → đổi bãi 2 lần (lần 1 có thể còn lag)
+    if (idle > 15e3 && moved < 40) {
       if (s.ctrl !== 'auto' && typeof g('setCtrl') === 'function') {
         A.stT = now; A.stX = H.x; A.stY = H.y;
         g('setCtrl')('auto'); log('[Chống kẹt] Đứng im ' + Math.round(idle / 1000) + ' giây, ô Tự đánh đang tắt → bật lại, theo dõi tiếp'); return true;
       }
       why = 'đứng im ' + Math.round(idle / 1000) + ' giây không di chuyển / không đánh (Tự đánh vẫn bật)';
     }
-    else if (idle > 30e3 && en.length === 0) why = 'không có quái nào trên bãi';
-    else if (idle > 30e3 && reach === 0) why = 'nhân vật kẹt ở chỗ không đi tới quái được';
-    else if (idle > 45e3 && moved < 40 && near === 0) why = 'đứng yên, không có quái ở gần';
+    else if (idle > 15e3 && en.length === 0) why = 'không có quái nào trên bãi (bản đồ nhỏ không có chấm đỏ)';
+    else if (idle > 15e3 && reach === 0) why = 'nhân vật kẹt ở chỗ không đi tới quái được';
+    else if (idle > 15e3 && near === 0) why = 'không có quái ở gần (bản đồ nhỏ không có chấm đỏ)';
     else if (idle > 45e3 && moved < 40) why = 'đứng yên không đánh';
     else if (idle > 120e3) why = '2 phút không hạ được quái';
     if (!why) return false;

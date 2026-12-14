@@ -110,6 +110,7 @@ fun AutoConfigDialog(
     var baiOpen by remember(tabIndex) { mutableStateOf(false) }
     var uyThacDenText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacDen.toString()) }
     var dtGoldMaxText by remember(tabIndex) { mutableStateOf(currentConfig.dtGoldMax.toString()) }
+    var dtVangTuText by remember(tabIndex) { mutableStateOf(currentConfig.dtVangTu.toString()) }
     var statusNotice by remember(tabIndex) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(tabIndex, currentConfig.on) {
@@ -143,7 +144,8 @@ fun AutoConfigDialog(
         tnVit = parseClamped(tnVitText, 99999),
         tnEng = parseClamped(tnEngText, 99999),
         uyThacDen = parseClamped(uyThacDenText, 23),
-        dtGoldMax = parseClamped(dtGoldMaxText, 100_000)
+        dtGoldMax = parseClamped(dtGoldMaxText, 100_000),
+        dtVangTu = parseClamped(dtVangTuText, 100_000)
     )
 
     Dialog(onDismissRequest = onDismiss) {
@@ -308,7 +310,7 @@ fun AutoConfigDialog(
                         }
                         Text("Xong Lửa Trại / Boss / Phó bản… auto đưa nhân vật về đúng bãi này. Bãi chưa đủ cấp thì tạm ở bãi tốt nhất.", color = Color(0xFF94A3B8), fontSize = 9.sp)
                         AutoNumberRow("Luyện công tới giờ rồi Leo Tháp (0 = tắt)", thapTuText, "giờ", 23, "hb_thapTu") { thapTuText = it }
-                        AutoCheckRow("🧲 Chống kẹt: đứng yên 45 giây không có quái gần / 2 phút không hạ quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang", draft.chongKet, "hb_chongKet") { draft = draft.copy(chongKet = it) }
+                        AutoCheckRow("🧲 Chống kẹt: đứng im 15 giây / 15 giây không có quái gần (bản đồ nhỏ không có chấm đỏ) / 2 phút không hạ quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang", draft.chongKet, "hb_chongKet") { draft = draft.copy(chongKet = it) }
                         AutoCheckRow("🐎 Tắt Tự lên ngựa khi đánh Boss (đỡ lên/xuống ngựa liên tục, trễ chiêu)", draft.bossNoRide, "hb_bossNoRide") { draft = draft.copy(bossNoRide = it) }
                         AutoCheckRow("⏱ Tự bỏ Boss HK khi đánh không kịp hạ trước khi boss biến mất (25 phút)", draft.hkBo, "hb_hkBo") { draft = draft.copy(hkBo = it) }
                         AutoCheckRow("🔁 Tự đăng nhập lại khi bị ngắt kết nối (chờ 1 phút)", draft.tuDangNhapLai, "hb_tuDangNhapLai") { draft = draft.copy(tuDangNhapLai = it) }
@@ -328,7 +330,9 @@ fun AutoConfigDialog(
                     HbSection("📜 Dã Tẩu – bỏ nhiệm vụ nộp nhiều tiền vạn") {
                         AutoCheckRow("Tự đổi nhiệm vụ \"Nộp … lượng\" đắt (đổi ngay khi giao, giữ chuỗi, không Hủy)", draft.dtBoGold, "hb_dtBoGold") { draft = draft.copy(dtBoGold = it) }
                         AutoNumberRow("Đổi khi phải nộp hơn", dtGoldMaxText, "vạn", 100_000, "hb_dtGoldMax") { dtGoldMaxText = it }
-                        AutoCheckRow("Ưu tiên đổi bằng 1 Lệnh Bài Dã Tẩu (hết thì đổi bằng 10 vạn lượng)", draft.dtDoiLdt, "hb_dtDoiLdt") { draft = draft.copy(dtDoiLdt = it) }
+                        AutoNumberRow("Dùng 10 vạn để đổi khi nhiệm vụ đòi hơn (0 = không bao giờ)", dtVangTuText, "vạn", 100_000, "hb_dtVangTu") { dtVangTuText = it }
+                        AutoCheckRow("Đổi bằng 1 Lệnh Bài Dã Tẩu (hết lệnh mà không được dùng tiền vạn thì để nguyên nhiệm vụ, không hủy)", draft.dtDoiLdt, "hb_dtDoiLdt") { draft = draft.copy(dtDoiLdt = it) }
+                        AutoCheckRow("Gặp nhiệm vụ cần tiền vạn là đổi bằng 1 Lệnh Bài (kể cả nhiệm vụ rẻ, hết lệnh thì như trên)", draft.dtLdtMoi, "hb_dtLdtMoi") { draft = draft.copy(dtLdtMoi = it) }
                     }
                     HbSection("Hằng ngày") {
                         AutoCheckRow("Nhận Điểm danh", draft.diemDanh, "hb_diemDanh") { draft = draft.copy(diemDanh = it) }

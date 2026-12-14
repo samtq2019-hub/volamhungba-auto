@@ -171,6 +171,8 @@ data class AutoConfig(
     val dtBoGold: Boolean = true,
     val dtGoldMax: Int = 10,
     val dtDoiLdt: Boolean = true,
+    val dtVangTu: Int = 0,
+    val dtLdtMoi: Boolean = false,
     val ruongPdMin: Int = 300,
     val ldtSo: Int = 0,
     val tongSu: Boolean = true,
@@ -275,6 +277,8 @@ data class AutoConfig(
         o.put("dtBoGold", dtBoGold)
         o.put("dtGoldMax", dtGoldMax.coerceAtLeast(0))
         o.put("dtDoiLdt", dtDoiLdt)
+        o.put("dtVangTu", dtVangTu.coerceAtLeast(0))
+        o.put("dtLdtMoi", dtLdtMoi)
         o.put("ruongPdMin", ruongPdMin.coerceAtLeast(0))
         o.put("ldtSo", ldtSo.coerceIn(0, 5))
         o.put("tongSu", tongSu)
@@ -694,6 +698,8 @@ data class AutoConfig(
                 dtBoGold = o.optBoolean("dtBoGold", DEF.dtBoGold),
                 dtGoldMax = o.optInt("dtGoldMax", DEF.dtGoldMax).coerceAtLeast(0),
                 dtDoiLdt = o.optBoolean("dtDoiLdt", DEF.dtDoiLdt),
+                dtVangTu = o.optInt("dtVangTu", DEF.dtVangTu).coerceAtLeast(0),
+                dtLdtMoi = o.optBoolean("dtLdtMoi", DEF.dtLdtMoi),
                 ruongPdMin = o.optInt("ruongPdMin", DEF.ruongPdMin).coerceAtLeast(0),
                 ldtSo = o.optInt("ldtSo", DEF.ldtSo).coerceIn(0, 5),
                 tongSu = o.optBoolean("tongSu", DEF.tongSu),

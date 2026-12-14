@@ -128,7 +128,7 @@
   }
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
-  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, ldtSo: 0, knbGiu: 0,
+  var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, dtVangTu: 0, dtLdtMoi: false, ldtSo: 0, knbGiu: 0,
     pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, tuDangNhapLai: true, tatXoayChieu: true, pkAuto: false, pkBoQua: 'Age', pkChiYeu: true, csNhanh: false, csNhanhLv: 80, csNhanhPb: 'hsl', csNhanhSauDt: true, pbGiuLuot: true, tuCongDiem: false, tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0, skTheoBang: false };
   var ZONES_VN = ['Dược Vương Cốc (1–10)', 'Hoa Sơn (10–20)', 'Kiếm Các Tây Bắc (20–30)', 'Thục Cương sơn (30–40)', 'Thanh Thành sơn (40–50)', 'Thiên Tâm động (50–60)', 'Hoành Sơn Phái (60–70)', 'Lâm Du Quan (70–80)', 'Chân núi Trường Bạch (80–90)', 'Sa Mạc 1 (90–100)', 'Sa Mạc 2 (100–110)', 'Tiến Cúc động (110–120)', 'Khoả Lang động (120–130)', 'Sa Mạc 3 (130–140)', 'Trường Bạch sơn Nam (140–150)', 'Trường Bạch sơn Bắc (150–160)', 'Phong Lăng độ (160–170)', 'Mạc Cao Quật (170–180)', 'Băng Hà động (180–190)', 'Dương Trung động (190–200)', 'Map Train Cấp 200 (200–250)', 'Map Train Cấp 300 (250–300)'];
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
@@ -336,7 +336,7 @@
       mkNum('Tạm dừng khi bạn tự bấm trong game (giây)', 'pauseSec', '', 600)]));
     c.appendChild(grid([mkSelect('🗺 Bãi Luyện Công', 'farmMap', [['-2', 'Giữ bãi đang chọn trong game'], ['-1', 'Theo cấp (bãi tốt nhất, tự đổi khi lên cấp)']].concat(ZONES_VN.map(function (n, i) { return [String(i), n]; }))),
       mkNum('Luyện công tới giờ này rồi Leo Tháp (0 = tắt)', 'thapTu', 'giờ VN, leo tới khi gục rồi về luyện công', 23)]));
-    c.appendChild(grid([mkCheck('🧲 Chống kẹt ở bãi', 'chongKet', 'Đứng yên không đánh 45 giây (không có quái ở gần / kẹt chỗ không đi tới quái / bãi không có quái) hoặc 2 phút không hạ được quái: bật lại Tự đánh → sang bãi bên cạnh rồi quay lại (2 lần) → tải lại trang (tối đa 30 phút/lần)'), mkCheck('🐎 Tắt Tự lên ngựa khi đánh Boss', 'bossNoRide', 'Lúc đánh Boss HK / Boss Thế Giới / Boss tuần / Tông Sư: tạm tắt "Tự lên ngựa khi di chuyển" của game (đỡ lên xuống ngựa liên tục làm trễ chiêu), đánh xong bật lại')]));
+    c.appendChild(grid([mkCheck('🧲 Chống kẹt ở bãi', 'chongKet', 'Đứng im 15 giây, hoặc 15 giây không hạ quái mà quanh nhân vật không có quái (bản đồ nhỏ không có chấm đỏ / kẹt chỗ không đi tới quái / bãi không có quái), hoặc 2 phút không hạ được quái: bật lại Tự đánh → sang bãi bên cạnh rồi quay lại (2 lần) → tải lại trang (tối đa 30 phút/lần)'), mkCheck('🐎 Tắt Tự lên ngựa khi đánh Boss', 'bossNoRide', 'Lúc đánh Boss HK / Boss Thế Giới / Boss tuần / Tông Sư: tạm tắt "Tự lên ngựa khi di chuyển" của game (đỡ lên xuống ngựa liên tục làm trễ chiêu), đánh xong bật lại')]));
     c.appendChild(grid([mkCheck('⏱ Tự bỏ Boss HK khi đánh không kịp', 'hkBo', 'Boss Hoàng Kim là boss riêng, chỉ ở 25 phút, hết giờ chưa hạ = không thưởng. Đánh 2 phút để đo tốc độ trừ máu, tính không kịp hạ trước khi boss biến mất (hoặc 3 phút không trừ được máu) thì bỏ, về luyện công. Đang giờ Lửa Trại: đánh 1 phút để đo, kịp hạ trong 10 phút mới đánh tiếp, quá 11 phút thì bỏ, quay lại Lửa Trại'), mkNum('Đánh Boss HK tối đa (phút, 0 = không giới hạn)', 'hkMaxPhut', '', 25)]));
     c.appendChild(grid([mkCheck('🔄 Luôn tắt "Xoay chiêu" của Trợ Thủ', 'tatXoayChieu', 'Ô "Xoay chiêu" ở tab Kỹ năng của Trợ Thủ: bật lên là auto tắt lại (kiểm tra mỗi phút).')]));
     c.appendChild(grid([mkCheck('💀 Tự PK (Đồ Sát) người chơi cùng bản đồ', 'pkAuto', 'Đang luyện công / Nhiệm Vụ ngoài bãi: tự bật PK: Đồ Sát và đánh người chơi khác cùng bản đồ (cần cấp 80 hoặc đã CS; người yếu trước). Không đánh người cùng tổ đội và người có tên bắt đầu bằng chữ ở ô bên cạnh. Thua ai thì 30 phút không đánh lại người đó. Lưu ý: Đồ Sát làm tăng điểm PK (tối đa 10), còn điểm PK thì không về Hòa Bình được.'),
@@ -355,8 +355,10 @@
 
     c = card('📜 Dã Tẩu – bỏ nhiệm vụ "Nộp … lượng" tốn nhiều tiền vạn');
     c.appendChild(grid([mkCheck('Tự đổi nhiệm vụ nộp tiền đắt', 'dtBoGold', 'Đổi ngay khi game vừa giao (trước khi game tự nộp); luôn giữ chuỗi, không bao giờ Hủy'),
-      mkNum('Đổi khi phải nộp hơn (vạn lượng)', 'dtGoldMax', 'nộp ≤ mức này thì vẫn làm', 100000),
-      mkCheck('Ưu tiên đổi bằng 1 Lệnh Bài Dã Tẩu', 'dtDoiLdt', 'Hết Lệnh Bài (hoặc bỏ tích) thì đổi bằng 10 vạn lượng')]));
+      mkNum('Đổi khi phải nộp hơn (vạn lượng)', 'dtGoldMax', 'nộp ≤ mức này thì game tự nộp bằng tiền vạn', 100000)]));
+    c.appendChild(grid([mkNum('Dùng 10 vạn lượng để đổi khi nhiệm vụ đòi hơn (vạn, 0 = không bao giờ)', 'dtVangTu', 'VD đặt 50: nhiệm vụ đòi 50 vạn trở xuống đổi bằng Lệnh Bài, đòi hơn 50 vạn mới trả 10 vạn để đổi. 0: không bao giờ dùng tiền vạn để đổi', 100000),
+      mkCheck('Đổi bằng 1 Lệnh Bài Dã Tẩu', 'dtDoiLdt', 'Mỗi lần đổi tốn 1 Lệnh Bài (1 lệnh = +20 nhiệm vụ). Hết Lệnh Bài mà không được dùng tiền vạn thì auto để nguyên nhiệm vụ (không hủy, giữ chuỗi)')]));
+    c.appendChild(grid([mkCheck('Gặp nhiệm vụ cần tiền vạn là đổi bằng Lệnh Bài', 'dtLdtMoi', 'Bật: mọi nhiệm vụ đòi nộp tiền vạn, kể cả nhiệm vụ rẻ, đều đổi bằng 1 Lệnh Bài, không để game tự nộp. Hết Lệnh Bài thì làm như các ô trên')]));
     p.appendChild(c);
 
     c = card('Hằng ngày');
