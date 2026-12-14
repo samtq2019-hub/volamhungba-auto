@@ -355,10 +355,14 @@
     if (await ttSet('#tPts', want)) log(want ? '[Điểm] Bật "Tự cộng điểm tiềm năng và võ công" của game (cộng mỗi lần lên cấp)' : '[Điểm] Tắt "Tự cộng điểm" của game – auto cộng theo bảng của bạn');
   }
   // Tắt "Xoay chiêu" của Trợ Thủ (#tRot, S.rot) nếu bật tatXoayChieu
+  // game coi Xoay chiêu BẬT khi S.rot !== false (mặc định chưa đặt = bật). Ưu tiên bấm nút "Xoay chiêu" cạnh ô Tự đánh (#rotBtn = toggleRot), không có nút thì bỏ tích #tRot trong Trợ Thủ
   async function rotSync() {
-    var s = S(); if (!s || cfg.tatXoayChieu === false || s.rot !== true) return;
-    if (Date.now() - (A.rotT || 0) < 60e3) return; A.rotT = Date.now();
-    if (await ttSet('#tRot', false)) log('[Trợ Thủ] Tắt "Xoay chiêu"');
+    var s = S(); if (!s || cfg.tatXoayChieu === false || s.rot === false) return;
+    if (Date.now() - (A.rotT || 0) < 20e3) return; A.rotT = Date.now();
+    var b = $('#rotBtn'), how = '';
+    if (b && vis(b)) { b.click(); await sl(300); how = 'nút Xoay chiêu cạnh ô Tự đánh'; }
+    if (S().rot !== false) { await ttSet('#tRot', false); how = 'ô Xoay chiêu trong Trợ Thủ'; }
+    log(S().rot === false ? '[Trợ Thủ] Tắt "Xoay chiêu" (' + how + ')' : '[Trợ Thủ] Chưa tắt được "Xoay chiêu" – thử lại sau 20 giây');
   }
   // ---------- Cộng điểm theo bảng của bạn (bấm nút + của game) ----------
   var TN_K = ['str', 'dex', 'vit', 'eng'], TN_N = { str: 'Sức mạnh', dex: 'Thân pháp', vit: 'Sinh khí', eng: 'Nội công' };
