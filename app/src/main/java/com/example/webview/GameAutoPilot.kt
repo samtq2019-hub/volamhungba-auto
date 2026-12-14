@@ -146,6 +146,7 @@ data class AutoConfig(
     val thapTu: Int = 0,
     val thapReset: Boolean = false,
     val thapResetMax: Int = 50,
+    val thapResetTang: Int = 0,
     val chongKet: Boolean = true,
     val bossNoRide: Boolean = true,
     val hkBo: Boolean = true,
@@ -215,6 +216,7 @@ data class AutoConfig(
         o.put("thapTu", thapTu.coerceIn(0, 23))
         o.put("thapReset", thapReset)
         o.put("thapResetMax", thapResetMax.coerceIn(0, 200))
+        o.put("thapResetTang", thapResetTang.coerceIn(0, 25000))
         o.put("chongKet", chongKet)
         o.put("bossNoRide", bossNoRide)
         o.put("hkBo", hkBo)
@@ -685,6 +687,7 @@ data class AutoConfig(
                 thapTu = o.optInt("thapTu", DEF.thapTu).coerceIn(0, 23),
                 thapReset = o.optBoolean("thapReset", DEF.thapReset),
                 thapResetMax = o.optInt("thapResetMax", DEF.thapResetMax).coerceIn(0, 200),
+                thapResetTang = o.optInt("thapResetTang", DEF.thapResetTang).coerceIn(0, 25000),
                 chongKet = o.optBoolean("chongKet", DEF.chongKet),
                 bossNoRide = o.optBoolean("bossNoRide", DEF.bossNoRide),
                 hkBo = o.optBoolean("hkBo", DEF.hkBo),

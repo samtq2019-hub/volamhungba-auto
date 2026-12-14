@@ -102,6 +102,7 @@ fun AutoConfigDialog(
     var uyThacTuText by remember(tabIndex) { mutableStateOf(currentConfig.uyThacTu.toString()) }
     var thapTuText by remember(tabIndex) { mutableStateOf(currentConfig.thapTu.toString()) }
     var thapResetMaxText by remember(tabIndex) { mutableStateOf(currentConfig.thapResetMax.toString()) }
+    var thapResetTangText by remember(tabIndex) { mutableStateOf(currentConfig.thapResetTang.toString()) }
     var hkMaxText by remember(tabIndex) { mutableStateOf(currentConfig.hkMaxPhut.toString()) }
     var csnLvText by remember(tabIndex) { mutableStateOf(currentConfig.csNhanhLv.toString()) }
     var tnStrText by remember(tabIndex) { mutableStateOf(currentConfig.tnStr.toString()) }
@@ -142,6 +143,7 @@ fun AutoConfigDialog(
         uyThacTu = parseClamped(uyThacTuText, 23),
         thapTu = parseClamped(thapTuText, 23),
         thapResetMax = parseClamped(thapResetMaxText, 200),
+        thapResetTang = parseClamped(thapResetTangText, 25000),
         hkMaxPhut = parseClamped(hkMaxText, 25),
         csNhanhLv = parseClamped(csnLvText, 300),
         tnStr = parseClamped(tnStrText, 99999),
@@ -319,6 +321,7 @@ fun AutoConfigDialog(
                         Text("Xong Lửa Trại / Boss / Phó bản… auto đưa nhân vật về đúng bãi này. Bãi chưa đủ cấp thì tạm ở bãi tốt nhất.", color = Color(0xFF94A3B8), fontSize = 9.sp)
                         AutoNumberRow("Luyện công tới giờ rồi Leo Tháp (0 = tắt)", thapTuText, "giờ", 23, "hb_thapTu") { thapTuText = it }
                         AutoCheckRow("🗼 Reset Tháp về tầng 1 trước khi leo (1 lần/ngày, leo lại nhận lại thưởng tầng boss)", draft.thapReset, "hb_thapReset") { draft = draft.copy(thapReset = it) }
+                        if (draft.thapReset) AutoNumberRow("Leo tới tầng này thì Reset (0 = Reset ngay trước khi leo)", thapResetTangText, "tầng", 25000, "hb_thapResetTang") { thapResetTangText = it }
                         if (draft.thapReset) AutoNumberRow("Chỉ Reset khi phí không quá (tới tầng 500: 50 vạn; 501–999: 100; 1000–1999: 150; từ 2000: 200)", thapResetMaxText, "vạn", 200, "hb_thapResetMax") { thapResetMaxText = it }
                         AutoCheckRow("🧲 Chống kẹt: đứng im 15 giây / 15 giây không có quái gần (bản đồ nhỏ không có chấm đỏ) / 2 phút không hạ quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang", draft.chongKet, "hb_chongKet") { draft = draft.copy(chongKet = it) }
                         AutoCheckRow("🐎 Tắt Tự lên ngựa khi đánh Boss (đỡ lên/xuống ngựa liên tục, trễ chiêu)", draft.bossNoRide, "hb_bossNoRide") { draft = draft.copy(bossNoRide = it) }

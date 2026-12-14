@@ -32,7 +32,7 @@
       // Dã Tẩu: nhiệm vụ 'Nộp … lượng' ≤ dtGoldMax vạn thì để game nộp; đắt hơn thì đổi: bằng 10 vạn khi nhiệm vụ đòi hơn dtVangTu vạn (0 = không bao giờ dùng tiền vạn để đổi), còn lại bằng 1 Lệnh Bài (dtDoiLdt); luôn giữ chuỗi)   // tự Ủy Thác từ giờ uyThacTu tới giờ uyThacDen (giờ VN, tối đa 12 giờ/ngày theo luật game); hết giờ tự vào lại game nhận thưởng   // tổ đội: OFF | LEADER (mời partyInvite) | MEMBER (đồng ý lời mời của partyLeader)
     farmMap: -2,                            // bãi Luyện Công: -2 = giữ bãi đang chọn trong game, -1 = theo cấp (bãi tốt nhất), 0..21 = bãi cố định (ZONES của game)
     thapTu: 0,                              // Luyện công tới giờ này (giờ VN) rồi Leo Tháp tới khi gục; 0 = tắt
-    thapReset: false, thapResetMax: 50,     // trước khi Leo Tháp: Reset Tháp về tầng 1 (1 lần/ngày, phí 50–200 vạn theo kỷ lục) nếu phí ≤ thapResetMax vạn – leo lại để nhận lại thưởng tầng boss
+    thapReset: false, thapResetMax: 50, thapResetTang: 0,   // thapResetTang: leo tới tầng này thì Reset (0 = Reset ngay trước khi leo); trước khi Leo Tháp: Reset Tháp về tầng 1 (1 lần/ngày, phí 50–200 vạn theo kỷ lục) nếu phí ≤ thapResetMax vạn – leo lại để nhận lại thưởng tầng boss
     chongKet: true,
     bossNoRide: true,
     hkBo: true,                             // Boss HK đánh không kịp hạ trước khi boss biến mất (25 phút) → bỏ, về luyện công
@@ -175,15 +175,24 @@
     if (a && b) { A.dtTogKey = key; log('[Dã Tẩu] Bật "Dã Tẩu tự trả / nhận" + "Tự dùng Lệnh Bài Dã Tẩu khi hết lượt" (còn ' + ((s.mats && s.mats.misc && s.mats.misc.ldt) | 0) + ' lệnh)'); }
   }
   // Reset Tháp (tab Tháp trong Hoạt Động, chỉ hiện khi đang ở ngoài tháp): game hỏi lại bằng hộp xác nhận → tạm cho "Đồng ý"
-  async function thapReset() {
-    if (!cfg.thapReset || done('thapReset')) return;
+  function towerFloor() {                    // nút tên bản đồ khi ở trong tháp: "Thông Thiên Tháp · tầng N"
+    var b = Array.prototype.find.call(document.querySelectorAll('button'), function (x) { return /Thông Thiên Tháp\s*·\s*tầng\s*\d+/.test(txt(x)); });
+    var m = b && txt(b).match(/tầng\s*(\d+)/); return m ? +m[1] : 0;
+  }
+  async function thapReset(atFloor) {
+    if (!cfg.thapReset || done('thapReset') || Date.now() < (A.thapResetWait || 0)) return;
+    if ((cfg.thapResetTang | 0) > 0 && !atFloor) return;   // đặt tầng → chỉ Reset khi leo tới tầng đó
     var s = S(); if (!s || s.mode === 'tower') return;
-    setDone('thapReset');                                   // thử 1 lần/ngày, dù được hay không
+    A.thapResetWait = Date.now() + 60 * 60e3;               // không được thì 1 giờ sau mới thử lại
     try {
       if (!(await openAct('Tháp'))) return;
       var b = bodyBtns(/Reset về Tầng 1/i)[0];
-      if (!b) { log('[Tháp] Không thấy nút Reset (hôm nay đã reset hoặc đang trong tháp) → leo tiếp'); return; }
+      if (!b) {
+        var used = Array.prototype.some.call(document.querySelectorAll('#mBody button'), function (x) { return /Đã Reset hôm nay/i.test(txt(x)); });
+        log('[Tháp] ' + (used ? 'Game báo hôm nay đã Reset (1/1)' : 'Không thấy nút Reset') + ' → leo tiếp, 1 giờ sau thử lại'); return;
+      }
       var m = txt(b).match(/([\d.,]+)\s*vạn/), fee = m ? parseFloat(m[1].replace(',', '.')) : 0, gold0 = +s.gold || 0;
+      setDone('thapReset');                                 // từ đây: 1 lần/ngày, dù được hay không
       if (!fee || fee > (+cfg.thapResetMax || 0)) { log('[Tháp] Phí Reset ' + (fee || '?') + ' vạn lượng > giới hạn ' + (+cfg.thapResetMax || 0) + ' vạn → không reset'); return; }
       if (gold0 < fee * 1e4) { log('[Tháp] Không đủ ' + fee + ' vạn lượng để Reset → leo tiếp'); return; }
       var oc = window.confirm; window.confirm = function () { return true; };
@@ -1113,6 +1122,16 @@
       // 6) Phó bản
       if (cfg.pb && !done('pb') && pbLeft() > 0 && s.mode !== 'tower' && (!csnOn() || pbDue()) && pbTimeOk()) {
         await setMode('dg', 'đi phó bản'); startAct('pb'); log('[Phó bản] Bắt đầu – còn ' + pbLeft() + ' lượt'); return;
+      }
+      // 7a) Leo tới tầng thapResetTang → Reset Tháp (1 lần/ngày) rồi leo lại từ tầng 1 (nhận lại thưởng tầng boss)
+      if (cfg.thapReset && (cfg.thapResetTang | 0) > 0 && s.mode === 'tower' && !done('thapReset') && now >= (A.thapResetWait || 0)) {
+        var fl = towerFloor();
+        if (fl >= (cfg.thapResetTang | 0)) {
+          log('[Tháp] Đã leo tới tầng ' + fl + ' (đặt ' + (cfg.thapResetTang | 0) + ') → ra khỏi tháp để Reset về tầng 1');
+          await setMode('farm', 'Reset Tháp'); await sl(1500);
+          await thapReset(true);
+          await setMode('tower', 'leo lại sau Reset'); return;
+        }
       }
       // 7) Leo Tháp theo giờ (Luyện công tới giờ thapTu rồi Leo Tháp tới khi gục)
       if (A.thapRun && s.mode !== 'tower' && A.lastSetMode === 'tower' && !inDg) {
