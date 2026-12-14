@@ -559,6 +559,14 @@
     } catch (e) { CSN.outBusy = false; }
   }
   function startAct(k, ms) { A.act = k; A.actT = Date.now(); A.actMax = ms || 0; }
+  // (14/12 user) đang đánh boss / Lửa Trại mà game chuyển về Nhiệm Vụ (Dã Tẩu tự chạy) → nhân vật bỏ boss đi làm nhiệm vụ. Đổi lại Luyện công.
+  async function bossKeepFarm(tag, now) {
+    var sm = S(); if (!sm || sm.mode === 'farm' || userBusy() || now - (A.bmT || 0) < 8e3) return false;
+    A.bmT = now; var from = sm.mode;
+    var ok = await setMode('farm', tag);
+    log('[' + tag + '] Game đang ở chế độ ' + ({ quest: 'Nhiệm Vụ', dg: 'Phó bản', tower: 'Tháp' }[from] || from) + ' nên nhân vật bỏ đi → ' + (ok ? 'đổi lại Luyện công, quay lại đánh' : 'chưa đổi được sang Luyện công, thử lại sau 8 giây'));
+    return true;
+  }
   async function endAct(why) {
     var k = A.act; A.act = ''; A.actKey = '';
     A.stT = Date.now(); A.stStep = 0;
@@ -907,6 +915,7 @@
           if (tgNew()) { A.act = ''; A.hkKey = ''; log('[Boss HK] Boss Thế Giới xuất hiện → đi Boss Thế Giới trước (ưu tiên cao nhất), xong quay lại'); }
           else if (!gbA) { A.hkKey = A.actKey; if (ltOn) { A.act = ''; A.ltBack = true; log('[Boss HK] Boss đã bị hạ → quay lại Lửa Trại'); } else { await endAct('Boss Hoàng Kim đã bị hạ / hết giờ'); return; } }
           else {
+            if (await bossKeepFarm('Boss HK', now)) A.actT = 0;   // đổi lại Luyện công xong → dịch chuyển lại ngay bên dưới
             var H = g('H'); if (H && Math.hypot(H.x - gbA.x, H.y - gbA.y) > 900 && now - A.actT > 10e3 && !userBusy()) { A.actT = now; var Rh = g('R'); log('[Boss HK] ' + (Rh && Rh.town && deathsIn(120e3) ? 'Bị hạ về thành' : 'Đang ở xa boss') + ' → dịch chuyển lại tới ' + gbA.name); await openAct('Boss Hoàng Kim'); var tb = $('#bGbTele'); if (tb) tb.click(); await sl(1200); await closeModal(); }
             var hkWhy = hkGiveUp(gbA, now, ltOn);
             if (hkWhy) {
@@ -919,6 +928,10 @@
           if (tgA && Rb && Rb.town && now - A.actT > (csnOn() ? 5e3 : 20e3) && deathsIn(120e3) >= (csnOn() ? 1 : 2)) {   // đang CS nhanh (cấp thấp): bị hạ 1 lần là bỏ, quay lại PB
             A.tgKey = A.actKey; A.tgDie = A.actKey; log('[Boss TG] Bị hạ gục liên tục ở ' + (tgA.zoneName || 'bãi boss') + ' – boss quá mạnh, bỏ qua lượt này');
             if (ltOn) { A.act = ''; A.ltBack = true; } else { await endAct('bỏ Boss Thế Giới'); return; }
+          } else if (tgA && S().mode !== 'farm' && !userBusy() && now - (A.bmT || 0) >= 8e3) {
+            await bossKeepFarm('Boss TG', now); A.tgTpT = now;
+            if (await openAct('Boss Thế Giới')) { var tp2 = $('#wb16Tp'); if (vis(tp2) && !tp2.disabled) { tp2.click(); await sl(1500); } }
+            await closeModal(); return;
           } else if (tgA && Rb && Rb.town && now - A.actT > 8e3 && now - (A.tgTpT || 0) > 12e3 && !userBusy()) {
             A.tgTpT = now; log('[Boss TG] Bị hạ về thành → quay lại đánh ' + (tgA.name || 'Boss Thế Giới'));
             if (await openAct('Boss Thế Giới')) { var tp = $('#wb16Tp'); if (vis(tp) && !tp.disabled) { tp.click(); await sl(1500); } }
@@ -927,8 +940,10 @@
           else { st('Đang đánh Boss Thế Giới ' + (tgA.name || tgA.bossName || '')); return; }
         } else if (A.act === 'luaTrai') {
           if (!ltOn) { A.ltBack = false; await endAct('hết giờ Lửa Trại'); return; }
-          if (!hkNew() && !tgNew()) { st('Đang ở Lửa Trại'); return; }
-          A.act = ''; log('[Lửa Trại] ' + (tgNew() ? 'Boss Thế Giới' : 'Boss Hoàng Kim') + ' xuất hiện → đi đánh rồi quay lại');
+          if (!hkNew() && !tgNew()) {
+            var sL = S(); if (sL && sL.mode !== 'farm' && !userBusy() && now - (A.bmT || 0) >= 8e3) { A.bmT = now; A.act = ''; A.ltTryT = 0; log('[Lửa Trại] Game chuyển sang chế độ ' + sL.mode + ' (nhân vật bỏ đi) → quay lại Quảng Trường'); }
+            else { st('Đang ở Lửa Trại'); return; }
+          } else { A.act = ''; log('[Lửa Trại] ' + (tgNew() ? 'Boss Thế Giới' : 'Boss Hoàng Kim') + ' xuất hiện → đi đánh rồi quay lại'); }
         } else if (A.act === 'pb') {
           var Rp = g('R');
           if (inDg) A.pbIdleT = 0; else if (!A.pbIdleT) A.pbIdleT = now;
@@ -968,7 +983,7 @@
       if (tgNew()) {
         var Rq = g('R'); if (Rq && Rq.dg) { try { await dgOut(); } catch (eO) {} }
         A.actKey = 'tg' + (tgA.roundId || tgA.spawnAt || tgA.name); A.tgKey = A.actKey;
-        await setMode('farm', 'Boss Thế Giới');
+        if (!(await setMode('farm', 'Boss Thế Giới'))) log('[Boss TG] Chưa đổi được sang Luyện công (đang ' + (S().mode || '?') + ') – vẫn dịch chuyển, sẽ đổi lại khi tới boss');
         var went = false;
         if (await openAct('Boss Thế Giới')) {
           var bt = $('#wb16Tp'); if (!vis(bt) || bt.disabled) bt = bodyBtns(/Dịch Chuyển|Tới|Đến|Tham chiến|Tham gia|Khiêu chiến|Vào/i).filter(function (x) { return x.id !== 'wb16OpenSummaryBtn'; })[0];
@@ -981,7 +996,7 @@
       // 1) Boss Hoàng Kim (mỗi 30 phút, tồn tại 25 phút) – ưu tiên 2, kể cả đang Lửa Trại
       if (hkNew()) {                                   // ưu tiên 1: bỏ hết (cả lượt Phó bản / tầng Tháp đang đánh)
         A.actKey = 'hk' + (gbA.spawnTime || gbA.expireT || gbA.name); A.hkKey = A.actKey;
-        await setMode('farm', 'Boss Hoàng Kim');
+        if (!(await setMode('farm', 'Boss Hoàng Kim'))) log('[Boss HK] Chưa đổi được sang Luyện công (đang ' + (S().mode || '?') + ') – vẫn dịch chuyển, sẽ đổi lại khi tới boss');
         if (await openAct('Boss Hoàng Kim')) { var tb2 = $('#bGbTele'); if (tb2) { tb2.click(); await sl(1500); } else log('[Boss HK] Không thấy nút Dịch Chuyển'); }
         await closeModal(); startAct('bossHk');
         log('[Boss HK] Dịch chuyển tới ' + gbA.name + (gbA.spawnName ? ' tại ' + gbA.spawnName : '')); return;
