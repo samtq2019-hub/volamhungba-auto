@@ -74,6 +74,13 @@
 
   // ---------- thao tác giao diện ----------
   async function closeModal() { var c = $('#mClose'); if (vis($('#modal')) && c) { c.click(); await sl(350); } }
+  // Cửa sổ của game (Trợ Thủ Kiếm Hiệp, Nhân vật, Kỹ năng…: body.u20win, nút ✕ #u20wx). Auto mở cái gì thì làm xong phải đóng lại (14/12 user).
+  function uiSnap() { return { win: document.body.classList.contains('u20win'), cur: g('u20Cur'), modal: vis($('#modal')) }; }
+  async function uiRestore(u) {
+    if (!u) return;
+    if (!u.modal) await closeModal();
+    if (!u.win && document.body.classList.contains('u20win')) { var x = $('#u20wx'); if (x) { x.click(); await sl(250); } }
+  }
   async function openAct(name) {
     await closeModal();
     var b = $('#u20act'); if (!b) return false; b.click(); await sl(800);
@@ -306,14 +313,7 @@
   // ---------- Tắt "Tự lên ngựa khi di chuyển" lúc đánh Boss (game cứ lên/xuống ngựa liên tục cạnh boss → trễ chiêu) ----------
   var BOSS_ACTS = { bossHk: 1, bossTg: 1, bossTuan: 1, tongSu: 1 };
   function rideKey() { var s = S(); return 'vlhb_rideOff_' + (s ? s.name : ''); }
-  async function rideSet(on) {
-    var c = $('#tRide'), opened = false;
-    if (!c) { var b = $('#u20tt'); if (!b) return false; b.click(); await sl(700); opened = true; c = $('#tRide'); }
-    if (!c) return false;
-    if (c.checked !== on) { c.click(); await sl(200); }
-    if (opened) { var b2 = $('#u20tt'); if (b2) { b2.click(); await sl(300); } }
-    var s = S(); return !!s && (s.autoRide !== false) === on;
-  }
+  async function rideSet(on) { var r = await ttSet('#tRide', on); var s = S(); return !!s && (s.autoRide !== false) === on || r; }
   async function rideSync() {
     var s = S(); if (!s) return;
     if (A.rideOff == null) { try { A.rideOff = localStorage.getItem(rideKey()) === '1'; } catch (e) { A.rideOff = false; } }
@@ -331,8 +331,12 @@
   }
   // bật/tắt 1 ô trong bảng Trợ Thủ của game (chỉ bấm giao diện)
   async function ttSet(id, on) {
+    var u0 = uiSnap();
+    try { return await ttSet0(id, on); } finally { await uiRestore(u0); }   // mở Trợ Thủ để bấm thì bấm xong đóng lại
+  }
+  async function ttSet0(id, on) {
     var c = $(id), opened = false;
-    if (!c) { var b = $('#u20tt'); if (!b) return false; b.click(); await sl(700); opened = true; c = $(id); }
+    if (!c || !document.body.classList.contains('u20win') || g('u20Cur') !== 'tt') { var b = $('#u20tt'); if (!b) return false; b.click(); await sl(700); opened = true; c = $(id); }
     var tabs = [], back = null;
     if (!c || !vis(c)) {                                   // Trợ Thủ chia tab (Cơ bản / Kỹ năng / Nhặt đồ / Khác): tìm tab chứa ô này
       var box = $('#t-more');
@@ -340,10 +344,9 @@
       back = tabs.filter(function (x) { return /\bon\b/.test(x.className); })[0] || tabs[0];
       for (var i = 0; i < tabs.length && !(c && vis(c)); i++) { tabs[i].click(); await sl(350); c = $(id); }
     }
-    if (!c) { if (back) { back.click(); await sl(200); } if (opened) { var b0 = $('#u20tt'); if (b0) { b0.click(); await sl(300); } } return false; }
+    if (!c) { if (back) { back.click(); await sl(200); } return false; }
     if (c.checked !== on) { c.click(); await sl(200); }
     if (back) { back.click(); await sl(200); }
-    if (opened) { var b2 = $('#u20tt'); if (b2) { b2.click(); await sl(300); } }
     return c.checked === on;
   }
   function ownPts() { return !!(cfg.tnTuDat || cfg.skTheoBang); }
@@ -366,7 +369,8 @@
     for (var k = 0; k < 3 && isOn() && b && vis(b); k++) { b.click(); n++; await sl(400); b = $('#rotBtn'); }   // có máy phải bấm 2 lần mới tắt → bấm tới khi tắt (tối đa 3)
     if (n) how = 'bấm nút Xoay chiêu cạnh ô Tự đánh ' + n + ' lần';
     if (S().rot !== false) { await ttSet('#tRot', false); how += (how ? ' + ' : '') + 'bỏ tích trong Trợ Thủ'; }
-    log(!isOn() ? '[Trợ Thủ] Tắt "Xoay chiêu" (' + how + ')' : '[Trợ Thủ] Chưa tắt được "Xoay chiêu" (S.rot=' + S().rot + ', nút ' + (btnOn() ? 'đang bật' : 'đang tắt') + ') – thử lại sau 20 giây');
+    if (!isOn()) log('[Trợ Thủ] Tắt "Xoay chiêu" (' + how + ')');
+    else if (Date.now() - (A.rotWarnT || 0) > 30 * 60e3) { A.rotWarnT = Date.now(); log('[Trợ Thủ] Chưa tắt được "Xoay chiêu" (S.rot=' + S().rot + ', nút ' + (btnOn() ? 'đang bật' : 'đang tắt') + ') – auto thử lại mỗi 20 giây'); }
   }
 
   // ---------- Cộng điểm theo bảng của bạn (bấm nút + của game) ----------
@@ -465,8 +469,8 @@
     if (tp && !tp.n) await tnSpend();                      // chỉ để ghi nhật ký "đã đủ" (không mở bảng)
     if (!need || userBusy()) return;
     if (!force && Date.now() - (A.ptsSpT || 0) < 8e3) return; A.ptsSpT = Date.now();
-    var t0 = tabNow();
-    try { await tnSpend(); await skSpend(); } finally { if (t0 && tabNow() !== t0) await tabGo(t0); }
+    var t0 = tabNow(), u0 = uiSnap();
+    try { await tnSpend(); await skSpend(); } finally { if (t0 && tabNow() !== t0) await tabGo(t0); await uiRestore(u0); }
   }
 
   // ---------- CS nhanh: Phó bản cao nhất, tới ải cuối thì ra (game chỉ trừ lượt khi vượt qua) rồi vào lại ----------
@@ -838,6 +842,7 @@
   async function tick() {
     try { postSt(); } catch (e) {}
     if (A.busy) return; A.busy = true;
+    var ui0 = uiSnap();   // cửa sổ / bảng đang mở trước nhịp này: auto mở thêm gì thì cuối nhịp đóng lại
     try {
       if (vis($('#vliKickOverlay')) || (g('NET') || {}).kicked) {
         var kNow = Date.now(), kWhy = kickReason();
@@ -1026,7 +1031,10 @@
       if (await stuckFix(s, R2, now)) return;
       st('Đang ' + ({ quest: 'làm Nhiệm Vụ', farm: 'luyện công', dg: 'đi phó bản', tower: 'leo tháp' }[s.mode] || s.mode));
     } catch (e) { log('[Auto] Lỗi: ' + (e && e.message || e)); }
-    finally { A.busy = false; }
+    finally {
+      try { if (!userBusy()) await uiRestore(ui0); } catch (eU) {}   // người chơi đang thao tác thì không đụng
+      A.busy = false;
+    }
   }
 
   function tgTooHigh(b) {
