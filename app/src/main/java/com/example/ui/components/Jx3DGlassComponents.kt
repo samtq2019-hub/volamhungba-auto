@@ -116,11 +116,11 @@ fun JxButton3D(
     val activePress = isPressed && enabled
     val pressOffset = if (activePress) depth * 0.75f else 0.dp
 
-    val effTop = if (enabled) topColor else Color(0xFF1E2924)
-    val effBottom = if (enabled) bottomColor else Color(0xFF121815)
-    val effBevel = if (enabled) bevelColor else Color(0xFF0A0E0C)
-    val effHi = if (enabled) borderHighlight else Color(0xFF33413B)
-    val effLo = if (enabled) borderShadow else Color(0xFF0A0E0C)
+    val effTop = if (enabled) topColor else Color(0xFF1E2040)
+    val effBottom = if (enabled) bottomColor else Color(0xFF111326)
+    val effBevel = if (enabled) bevelColor else Color(0xFF0A0B17)
+    val effHi = if (enabled) borderHighlight else Color(0xFF313568)
+    val effLo = if (enabled) borderShadow else Color(0xFF0A0B17)
 
     Row(
         modifier = modifier

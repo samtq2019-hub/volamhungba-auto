@@ -61,7 +61,7 @@ fun GameWebViewContainer(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF080C0A))
+            .background(Color(0xFF080913))
             .testTag("webview_game_container")
     ) {
         AndroidView(

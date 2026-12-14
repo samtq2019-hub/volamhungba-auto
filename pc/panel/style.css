@@ -156,3 +156,37 @@ img.th{width:132px;height:74px;object-fit:cover;border-radius:6px;background:#0b
 .updpop-box .row .btn{flex:1}
 
 .brand .logo{width:34px;height:34px;border-radius:8px;float:left;margin:0 8px 0 0}
+
+/* ===== 15/12: Giao diện mẫu 1 · Kiếm khách dưới trăng (chỉ đổi màu và hình) ===== */
+:root{--bg:#0e1020;--bg2:#0b0d1a;--card:#1a1c2e;--card2:#222540;--line:#34385a;--line2:#252842;--tx:#ece8e0;--mut:#9a9cb8;--ac:#eec468;--ac2:#b8862e;--red:#b02020;--red2:#7c1414}
+html,body{background:radial-gradient(1200px 600px at 70% -10%,#1d2040 0%,var(--bg) 55%)}
+::-webkit-scrollbar-thumb{background:#34385a}
+::-webkit-scrollbar-thumb:hover{background:#474c78}
+.side{background:linear-gradient(180deg,#1b1d36 0%,#0c0e1c 100%);border-right:1px solid #2a2d4a}
+.brand{color:var(--ac);font-family:Georgia,"Times New Roman",serif;border-bottom:1px solid #3a3456}
+.acc{background:var(--card);border-color:var(--line);border-left-color:#3b3f66}
+.acc:hover{background:var(--card2);border-color:#4a4f7c}
+.acc.sel{background:linear-gradient(90deg,#3a1c26 0%,var(--card) 75%);border-color:var(--ac);border-left-color:var(--red)}
+.btn{background:#20223a;border-color:var(--line)}
+.btn:hover{background:#2a2d4a}
+.btn.pri,.tabs button.on,.gridbar .btn.sm.on{background:linear-gradient(180deg,#c42a2a,var(--red2));color:#ffeccc;border-color:#d9a13a}
+.hide-btn{background:#241a30;border-color:#5a3f6e}
+.tabs{background:rgba(11,13,26,.92);border-bottom-color:#2a2d4a}
+.tabs button:hover{background:#1f2138}
+.card{background:var(--card);border-color:var(--line);border-top:2px solid #5a4424}
+.card h3{border-left-color:var(--red)}
+.chk:hover{background:#22253e}
+.chip,input[type=text],input[type=number],input[type=password],select{background:#11132a}
+.chip.on{color:#1b1204}
+.logbox{background:#0a0b18}
+.logbox div{border-bottom-color:#171a2e}
+table.ov th{background:#14162a}
+table.ov tbody tr:nth-child(even) td{background:#16182c}
+table.ov tr:hover td{background:#23263f}
+.bossbar{min-height:62px;padding:10px 16px;border-color:#4a3a5e;background:linear-gradient(90deg,rgba(12,13,28,.82) 0%,rgba(12,13,28,.55) 55%,rgba(12,13,28,.25) 100%),url(banner.jpg) center 35%/cover no-repeat}
+.bossbar.soon{border-color:#8a2c2c;background:linear-gradient(90deg,rgba(58,19,19,.85) 0%,rgba(12,13,28,.55) 60%,rgba(12,13,28,.25) 100%),url(banner.jpg) center 35%/cover no-repeat}
+.bossbar .bp,.bossbar .sys{background:rgba(10,11,24,.78);border-color:#5a4a2a}
+.bossbar .bt{color:var(--ac)}
+.gcell .ghead{background:#16182c}
+.gridhost{background:#070814}
+.updpop-box{background:var(--card)}

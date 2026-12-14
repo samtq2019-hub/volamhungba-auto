@@ -160,7 +160,7 @@ data class AutoConfig(
     val csNhanhSauDt: Boolean = true,
     val pbGiuLuot: Boolean = true,
     val csNhanhLv: Int = 80,
-    val tuCongDiem: Boolean = false,
+    val tuCongDiem: Boolean = true,
     val tnTuDat: Boolean = false,
     val tnDuDo: Boolean = true,
     val tnStr: Int = 0,

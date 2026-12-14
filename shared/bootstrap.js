@@ -41,7 +41,7 @@
     csNhanhSauDt: true,                     // CS nhanh xong (đủ cấp dừng) → chế độ Nhiệm Vụ (Dã Tẩu, nhiều kinh nghiệm) tới khi đủ cấp CS
     pbGiuLuot: true,                        // đang dùng CS nhanh: giữ lượt Phó bản trong ngày (vượt hết lượt là nút PB khóa, CS nhanh không vào được) – tới gần 24 giờ mới đi cho kịp trước khi qua ngày
     csNhanhPb: 'hsl',                       // PB dùng cho CS nhanh (mặc định cao nhất Hoa Sơn 190 – nhiều kinh nghiệm nhất); thua 5 lần/10 phút mới tạm xuống 1 bậc
-    tuCongDiem: false,                      // bật "Tự cộng điểm tiềm năng và võ công" (Trợ Thủ của game)
+    tuCongDiem: true,                       // bật "Tự cộng điểm tiềm năng và võ công" (Trợ Thủ của game)
     tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0,   // tnDuDo: cộng đủ yêu cầu (sức mạnh / thân pháp…) của đồ đang mặc trước
       // tự đặt tiềm năng: số điểm mỗi cấp cho Sức mạnh / Thân pháp / Sinh khí / Nội công (chia theo tỉ lệ)
     skTheoBang: false,                      // kỹ năng: lưu bảng kỹ năng lúc đủ cấp CS, sau CS cộng lại theo bảng đó
@@ -54,7 +54,7 @@
     pauseSec: 90                            // người dùng vừa bấm trong game -> tạm dừng thao tác giao diện
   };
   var cfg = {};
-  function setCfg(c) { cfg = Object.assign({}, DEF, c || {}); }
+  function setCfg(c) { cfg = Object.assign({}, DEF, c || {}); cfg.tnTuDat = false; cfg.skTheoBang = false; cfg.tuCongDiem = true; }  // 15/12 (Sam): bỏ tự cộng điểm cũ, chỉ dùng tự cộng của game + nhánh "Tự nhận diện"
   setCfg(CFG0);
 
   // ---------- thời gian VN (giờ máy chủ) ----------
@@ -384,13 +384,40 @@
     if (back) { back.click(); await sl(200); }
     return c.checked === on;
   }
-  function ownPts() { return !!(cfg.tnTuDat || cfg.skTheoBang); }
+  // 15/12: "Tự cộng theo cài đặt game": auto cộng đủ yêu cầu đồ đang mặc trước (ô tự cộng của game tắt), xong mới bật ô tự cộng của game
+  function eqFirst() { return false; }   // 15/12: bỏ – game tự gợi ý theo trang bị hiện tại
+  function skHold() {   // 15/12: kỹ năng vẫn theo bảng đã lưu trước CS → còn điểm kỹ năng mà bảng chưa cộng đủ thì giữ ô tự cộng của game TẮT để game không cộng skill bừa
+    if (!cfg.skTheoBang) return false; var s = S(), bang = skBang(); if (!s || !(s.skPts > 0) || !bang || !bang.sk) return false;
+    return Object.keys(bang.sk).some(function (k) { return ((s.sk || {})[k] | 0) < bang.sk[k]; });
+  }
+  function ownPts() { return !!(cfg.tnTuDat || (cfg.tuCongDiem ? skHold() : cfg.skTheoBang) || eqFirst()); }
+  // 15/12: chọn nhánh tiềm năng "Tự nhận diện" trong "Gợi ý cộng điểm" (Trợ Thủ → Kỹ năng) – game nhớ lựa chọn này; auto kiểm lại mỗi 6 giờ
+  async function brSync() {
+    if (Date.now() - (A.brT || 0) < 6 * 3600e3) return; A.brT = Date.now();
+    var u0 = uiSnap(), ok = false;
+    try {
+      if (!document.body.classList.contains('u20win') || g('u20Cur') !== 'tt') { var b = $('#u20tt'); if (!b) return; b.click(); await sl(700); }
+      var box = $('#t-more') || document;
+      var tab = Array.prototype.filter.call(box.querySelectorAll('*'), function (x) { return !x.children.length && txt(x) === 'Kỹ năng'; })[0];
+      if (tab) { tab.click(); await sl(350); }
+      var gy = Array.prototype.filter.call(document.querySelectorAll('button'), function (x) { return txt(x) === 'Gợi ý cộng điểm' && vis(x); })[0];
+      if (!gy) return; gy.click(); await sl(600);
+      var grp = document.querySelector('[aria-label="Chọn nhánh tiềm năng"]');
+      var tn = grp && Array.prototype.filter.call(grp.querySelectorAll('button'), function (x) { return txt(x) === 'Tự nhận diện'; })[0];
+      if (tn) { tn.click(); await sl(300); ok = true; }
+      var dlg = grp && (grp.closest('[role="dialog"]') || grp.closest('dialog'));
+      var x = dlg && Array.prototype.filter.call(dlg.querySelectorAll('button'), function (y) { return txt(y) === '✕'; })[0];
+      if (x) { x.click(); await sl(250); }
+    } catch (e) { } finally { await uiRestore(u0); }
+    if (ok) log('[Điểm] Chọn nhánh tiềm năng "Tự nhận diện" (Gợi ý cộng điểm)');
+  }
   async function ptsSync() {
     var s = S(); if (!s) return;
+    if (cfg.tuCongDiem && S() && S().autoPts === true) await brSync();
     var want = ownPts() ? false : cfg.tuCongDiem ? true : null;      // tự đặt → tắt ô tự cộng của game (không cộng chồng)
     if (want === null || (s.autoPts === true) === want) return;
     if (Date.now() - (A.ptsT || 0) < 60e3) return; A.ptsT = Date.now();
-    if (await ttSet('#tPts', want)) log(want ? '[Điểm] Bật "Tự cộng điểm tiềm năng và võ công" của game (cộng mỗi lần lên cấp)' : '[Điểm] Tắt "Tự cộng điểm" của game – auto cộng theo bảng của bạn');
+    if (await ttSet('#tPts', want)) log(want ? '[Điểm] Đã đủ yêu cầu đồ đang mặc → bật "Tự cộng điểm tiềm năng và võ công" của game' : (skHold() ? '[Điểm] Tắt "Tự cộng điểm" của game – còn điểm kỹ năng chờ cộng theo bảng đã lưu trước CS' : eqFirst() ? '[Điểm] Tắt "Tự cộng điểm" của game – auto cộng đủ yêu cầu đồ đang mặc trước' : '[Điểm] Tắt "Tự cộng điểm" của game – auto cộng theo bảng của bạn'));
   }
   // Tắt "Xoay chiêu" của Trợ Thủ (#tRot, S.rot) nếu bật tatXoayChieu
   // game coi Xoay chiêu BẬT khi S.rot !== false (mặc định chưa đặt = bật). Ưu tiên bấm nút "Xoay chiêu" cạnh ô Tự đánh (#rotBtn = toggleRot), không có nút thì bỏ tích #tRot trong Trợ Thủ
@@ -426,18 +453,18 @@
   // Tiềm năng tự đặt: 4 ô = CHỈ SỐ CẦN ĐẠT (tổng hiển thị = gốc của phái + điểm đã cộng), 0 = không cộng chỉ số đó.
   // Đủ yêu cầu đồ đang mặc trước (tnDuDo), rồi lấp chỉ số thiếu ít trước; đủ hết thì dừng, điểm dư để nguyên cho bạn tự cộng.
   function tnPlan() {
-    var s = S(); if (!cfg.tnTuDat || !s || !(s.attrPts > 0) || !s.attr) return null;
+    var s = S(), only = false; if ((!cfg.tnTuDat && !only) || !s || !(s.attrPts > 0) || !s.attr) return null;
     var tg = { str: +cfg.tnStr || 0, dex: +cfg.tnDex || 0, vit: +cfg.tnVit || 0, eng: +cfg.tnEng || 0 };
     var RQ = g('ATTR_REQ') || { 32: 'str', 33: 'dex', 34: 'vit', 35: 'eng' };
     var hs = {}; try { var hf = g('heroStart'); hs = (typeof hf === 'function' && hf()) || {}; } catch (e) { hs = {}; }
     var sim = Object.assign({}, s.attr), pts = s.attrPts | 0, plan = { str: 0, dex: 0, vit: 0, eng: 0 }, n = 0;
     function put(k, d) { d = Math.min(pts, Math.max(0, d | 0)); if (d > 0) { plan[k] += d; sim[k] = (sim[k] | 0) + d; pts -= d; n += d; } }
-    if (cfg.tnDuDo !== false) {
+    if (only || cfg.tnDuDo !== false) {
       var need = {}, eq = s.eq || {};
       Object.keys(eq).forEach(function (slot) { var it = eq[slot]; (it && it.req || []).forEach(function (r) { var k = RQ[r[0]]; if (k) need[k] = Math.max(need[k] || 0, (r[1] | 0) - (hs[k] | 0)); }); });
       TN_K.forEach(function (k) { put(k, (need[k] | 0) - (sim[k] | 0)); });
     }
-    TN_K.filter(function (k) { return tg[k] > 0; })
+    if (!only) TN_K.filter(function (k) { return tg[k] > 0; })
       .map(function (k) { return { k: k, d: tg[k] - ((hs[k] | 0) + (sim[k] | 0)) }; })
       .sort(function (a, b) { return a.d - b.d; })
       .forEach(function (x) { put(x.k, x.d); });
@@ -446,6 +473,7 @@
   async function tnSpend() {
     var P = tnPlan(); if (!P) return 0;
     if (!P.n) {                                             // đủ hết chỉ số đã đặt → dừng, không mở bảng nhân vật nữa
+      if (!cfg.tnTuDat) return 0;
       if (Date.now() - (A.tnDoneT || 0) > 30 * 60e3) { A.tnDoneT = Date.now(); log('[Tiềm năng] Đã đủ chỉ số đặt (' + TN_K.filter(function (k) { return P.tg[k] > 0; }).map(function (k) { return TN_N[k] + ' ' + P.tg[k]; }).join(' · ') + ') → dừng, còn ' + (S().attrPts | 0) + ' điểm để bạn tự cộng'); }
       return 0;
     }
@@ -499,7 +527,7 @@
   }
   async function ptsSpend(force) {
     var s = S(); if (!ownPts() || !s) return;
-    var tp = cfg.tnTuDat && s.attrPts > 0 ? tnPlan() : null;
+    var tp = (cfg.tnTuDat || cfg.tuCongDiem) && s.attrPts > 0 ? tnPlan() : null;
     var need = (tp && tp.n > 0) || (cfg.skTheoBang && s.skPts > 0 && skPending());
     if (tp && !tp.n) await tnSpend();                      // chỉ để ghi nhật ký "đã đủ" (không mở bảng)
     if (!need || userBusy()) return;
@@ -554,7 +582,7 @@
   }
   async function csnEnter() {
     csnMeasure(); var t0 = Date.now(), x0 = csnTot(S());
-    var s0 = S(); if (ownPts() && ((cfg.tnTuDat && s0.attrPts > 0) || (cfg.skTheoBang && s0.skPts > 0 && skPending()))) { await ptsSpend(true); }   // cộng điểm xong rồi mới vào PB
+    var s0 = S(); if (ownPts() && (((cfg.tnTuDat || cfg.tuCongDiem) && s0.attrPts > 0) || (cfg.skTheoBang && s0.skPts > 0 && skPending()))) { await ptsSpend(true); }   // cộng điểm xong rồi mới vào PB
     var id = csnPick();
     if (!id) { A.csnPauseUntil = Date.now() + 30 * 60e3; log('[CS nhanh] Mọi phó bản đã hết lượt hôm nay → tạm dừng CS nhanh 30 phút, làm chế độ chính'); return false; }
     await setMode('farm', 'CS nhanh');
@@ -1378,6 +1406,7 @@
       pbCon: pbLeft(), towerBest: s.rw && s.rw.stat && s.rw.stat.towerBest, luaTrai: A.act === 'luaTrai', bossHk: A.act === 'bossHk', bossTg: A.act === 'bossTg',
       bai: (R && R.town) ? 'Thành' : (R && (R.tower || R.tower2)) ? 'Tháp' : (R && R.dg) ? 'Phó bản' : zoneName(zoneNow()), zi: zoneNow(), kills: s.totalKills | 0,
       gbNext: (s.gbState && s.gbState.active && s.gbState.active.hp > 0) ? 0 : ((s.gbState && s.gbState.nextT) || -1),
+      tgNext: (s.wb16 && typeof s.wb16.nextT === 'number' && s.wb16.nextT > Date.now()) ? s.wb16.nextT : -1,
       tgOn: bossTgActive() ? 1 : 0, tgSeen: tgSeen(),
       party: partyInfo(), lk: done('lk'), dd: done('dd'), ts: done('ts'), bt: done('bt'), csNeed: csReqLv((s.rw && s.rw.stat && s.rw.stat.reborn) | 0) };
     var gb = s.gbState && s.gbState.active;

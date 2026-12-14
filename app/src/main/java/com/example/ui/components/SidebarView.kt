@@ -124,9 +124,9 @@ fun SidebarView(
                 )
                 JxButton3D(
                     onClick = onToggleSidebar,
-                    topColor = Color(0xFF1F3029),
-                    bottomColor = Color(0xFF101815),
-                    bevelColor = Color(0xFF050807),
+                    topColor = Color(0xFF222448),
+                    bottomColor = Color(0xFF111225),
+                    bevelColor = Color(0xFF05060D),
                     borderHighlight = JxGoldPrimary.copy(alpha = 0.6f),
                     cornerRadius = 6.dp,
                     depth = 2.dp,
@@ -334,7 +334,7 @@ fun SidebarView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("inventory_quest_panel"),
-                containerColor = Color(0xB80A110E),
+                containerColor = Color(0xB80B0C19),
                 borderColor = JxGoldPrimary.copy(alpha = 0.42f),
                 cornerRadius = 7.dp
             ) {
@@ -397,9 +397,9 @@ fun SidebarView(
 
             JxButton3D(
                 onClick = onSyncSellExcess,
-                topColor = Color(0xFF1A352C),
-                bottomColor = Color(0xFF0E1E19),
-                bevelColor = Color(0xFF060E0B),
+                topColor = Color(0xFF222549),
+                bottomColor = Color(0xFF13152A),
+                bevelColor = Color(0xFF080914),
                 borderHighlight = JxGoldLight.copy(alpha = 0.72f),
                 cornerRadius = 7.dp,
                 depth = 3.dp,
@@ -506,7 +506,7 @@ fun CharacterCard(
             .height(76.dp)
             .clickable { onSelect() }
             .testTag("char_card_tab_$tabIndex"),
-        containerColor = if (isSelected) Color(0xCC162922) else JxCardGlass,
+        containerColor = if (isSelected) Color(0xCC1B1D3A) else JxCardGlass,
         borderColor = if (isSelected) JxGoldLight else JxGoldPrimary.copy(alpha = 0.26f),
         cornerRadius = 7.dp
     ) {
@@ -592,9 +592,9 @@ fun CharacterCard(
                 val accountLabel = if (account != null && account.username.isNotBlank()) "🔑 ${account.username} (Đổi)" else "🔑 TK (Đổi)"
                 JxButton3D(
                     onClick = onEditAccount,
-                    topColor = Color(0xFF283A33),
-                    bottomColor = Color(0xFF16221D),
-                    bevelColor = Color(0xFF0A100D),
+                    topColor = Color(0xFF2A2D58),
+                    bottomColor = Color(0xFF181A33),
+                    bevelColor = Color(0xFF0B0B18),
                     borderHighlight = JxGoldPrimary.copy(alpha = 0.6f),
                     cornerRadius = 5.dp,
                     depth = 2.dp,
@@ -627,9 +627,9 @@ private fun SyncedToggleCheckboxRow(
 ) {
     JxButton3D(
         onClick = onToggle,
-        topColor = if (checked) JxJadePrimary else Color(0xFF192420),
-        bottomColor = if (checked) JxJadeDeep else Color(0xFF0E1512),
-        bevelColor = if (checked) JxJadeBevel else Color(0xFF050807),
+        topColor = if (checked) JxJadePrimary else Color(0xFF1A1C38),
+        bottomColor = if (checked) JxJadeDeep else Color(0xFF0F1020),
+        bevelColor = if (checked) JxJadeBevel else Color(0xFF05060D),
         borderHighlight = if (checked) JxGoldLight else JxGoldPrimary.copy(alpha = 0.35f),
         cornerRadius = 7.dp,
         depth = 2.5.dp,
@@ -652,7 +652,7 @@ private fun SyncedToggleCheckboxRow(
                     modifier = Modifier
                         .size(16.dp)
                         .clip(RoundedCornerShape(4.dp))
-                        .background(if (checked) JxGoldLight else Color(0xFF0B110E))
+                        .background(if (checked) JxGoldLight else Color(0xFF0B0C1A))
                         .border(
                             width = 1.dp,
                             color = if (checked) JxGoldPrimary else JxMutedText,
@@ -663,7 +663,7 @@ private fun SyncedToggleCheckboxRow(
                     if (checked) {
                         Text(
                             text = "✓",
-                            color = Color(0xFF08140F),
+                            color = Color(0xFF0C0D1B),
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.ExtraBold
                         )

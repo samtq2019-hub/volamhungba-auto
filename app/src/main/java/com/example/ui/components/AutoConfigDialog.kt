@@ -165,7 +165,7 @@ fun AutoConfigDialog(
                 .fillMaxWidth()
                 .testTag("auto_config_dialog"),
             shape = RoundedCornerShape(12.dp),
-            color = Color(0xDB0E1613),
+            color = Color(0xDB0F1022),
             border = BorderStroke(1.dp, Color(0xFFE6C67A)),
             shadowElevation = 0.dp
         ) {
@@ -214,7 +214,7 @@ fun AutoConfigDialog(
                                 Row(
                                     modifier = Modifier
                                         .clip(chipShape)
-                                        .background(if (isSelected) Color(0xFF1D4ED8) else Color(0xB80A110E))
+                                        .background(if (isSelected) Color(0xFF1D4ED8) else Color(0xB80B0C19))
                                         .border(
                                             1.dp,
                                             if (isSelected) Color(0xFFE6C67A) else Color(0xFF334155),
@@ -249,7 +249,7 @@ fun AutoConfigDialog(
                             .fillMaxWidth()
                             .testTag("auto_master_switch"),
                         shape = RoundedCornerShape(6.dp),
-                        color = if (draft.on) Color(0xFF064E3B) else Color(0xB80A110E),
+                        color = if (draft.on) Color(0xFF064E3B) else Color(0xB80B0C19),
                         border = BorderStroke(
                             1.dp,
                             if (draft.on) Color(0xFF10B981) else Color(0xFF334155)
@@ -295,7 +295,7 @@ fun AutoConfigDialog(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = Color(0xFF10B981),
                                     uncheckedThumbColor = Color(0xFF94A3B8),
-                                    uncheckedTrackColor = Color(0xC7131E1A)
+                                    uncheckedTrackColor = Color(0xC715172D)
                                 )
                             )
                         }
@@ -312,7 +312,7 @@ fun AutoConfigDialog(
                         Box(modifier = Modifier.padding(top = 6.dp)) {
                             val baiLabel = when (draft.hbBai) { -2 -> "Giữ bãi đang chọn trong game"; -1 -> "Theo cấp (bãi tốt nhất)"; else -> HB_ZONES.getOrElse(draft.hbBai) { "Bãi ${draft.hbBai}" } }
                             Text("🗺 Bãi Luyện Công: $baiLabel ▾", color = Color(0xFF6EE7B7), fontSize = 11.sp, modifier = Modifier.clickable { baiOpen = true }.padding(vertical = 4.dp).testTag("hb_bai"))
-                            DropdownMenu(expanded = baiOpen, onDismissRequest = { baiOpen = false }, modifier = Modifier.background(Color(0xF00A110E)).heightIn(max = 320.dp)) {
+                            DropdownMenu(expanded = baiOpen, onDismissRequest = { baiOpen = false }, modifier = Modifier.background(Color(0xF00B0C19)).heightIn(max = 320.dp)) {
                                 (listOf(-2 to "Giữ bãi đang chọn trong game", -1 to "Theo cấp (bãi tốt nhất)") + HB_ZONES.mapIndexed { i, n -> i to n }).forEach { (k, n) ->
                                     DropdownMenuItem(text = { Text(if (draft.hbBai == k) "✓ $n" else n, color = if (draft.hbBai == k) Color(0xFF6EE7B7) else Color.White, fontSize = 11.sp) }, onClick = { baiOpen = false; draft = draft.copy(hbBai = k) })
                                 }
@@ -336,9 +336,9 @@ fun AutoConfigDialog(
                         AutoNumberRow("Đánh Boss HK tối đa (0 = không giới hạn)", hkMaxText, "phút", 25, "hb_hkMax") { hkMaxText = it }
                     }
                     HbSection("Theo giờ – ưu tiên cao nhất") {
-                        AutoCheckRow("🌍 Boss Thế Giới (ưu tiên 1) – top 10 sát thương có quà; đang Boss HK / Lửa Trại cũng đi, xong quay lại", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
-                        AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 2) – tự dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
-                        AutoCheckRow("🔥 Lửa Trại (ưu tiên 3) – 00, 03 … 21 giờ, 30 phút ở Quảng Trường Ba Lăng Huyện", draft.luaTrai, "hb_luaTrai") { draft = draft.copy(luaTrai = it) }
+                        AutoCheckRow("🌍 Boss Thế Giới (ưu tiên 1) – mỗi 30 phút (khoảng phút 29, 59), ở tối đa 20 phút; đang Boss HK / Lửa Trại cũng đi, xong quay lại", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
+                        AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 2) – 4 tướng luân phiên mỗi 30 phút (khoảng phút 19, 49), mỗi tướng 25 phút; tự dịch chuyển tới đánh", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
+                        AutoCheckRow("🔥 Lửa Trại (ưu tiên 3) – 00, 03 … 21 giờ, kéo dài 30 phút, ở Quảng Trường Ba Lăng Huyện", draft.luaTrai, "hb_luaTrai") { draft = draft.copy(luaTrai = it) }
                         Text("Tới giờ: Phó bản, CS nhanh, Leo Tháp, Nhiệm Vụ bỏ ngay (không mất lượt), về Luyện Công rồi đi. Sát Thủ, Boss tuần, Tông Sư đã trừ lượt nên đánh nốt rồi mới đi.", color = Color(0xFF94A3B8), fontSize = 9.sp)
                     }
                     HbSection("📜 Dã Tẩu – bỏ nhiệm vụ nộp nhiều tiền vạn") {
@@ -399,14 +399,7 @@ fun AutoConfigDialog(
                         AutoCheckRow("📜 CS nhanh xong → chạy Dã Tẩu tới khi đủ cấp CS", draft.csNhanhSauDt, "hb_csNhanhSauDt") { draft = draft.copy(csNhanhSauDt = it) }
                         AutoCheckRow("🗓 Giữ lượt Phó bản cho CS nhanh, đi PB hằng ngày sát 24 giờ (tự tính giờ cho kịp)", draft.pbGiuLuot, "hb_pbGiuLuot") { draft = draft.copy(pbGiuLuot = it) }
                         AutoNumberRow("CS nhanh (Phó bản) tới cấp – rồi Dã Tẩu tới khi đủ cấp CS (0 = cấp CS − 10)", csnLvText, "cấp", 300, "hb_csNhanhLv") { csnLvText = it }
-                        AutoCheckRow("🎯 Tiềm năng: tự cộng tới chỉ số cần đạt ở 4 ô dưới (VD Sức mạnh 1000, Thân pháp 50) – đủ thì dừng, điểm dư để bạn tự cộng; tắt Tự cộng của game", draft.tnTuDat, "hb_tnTuDat") { draft = draft.copy(tnTuDat = it) }
-                        AutoCheckRow("👕 Cộng đủ yêu cầu đồ đang mặc trước (sức mạnh / thân pháp…), còn lại chia theo tỉ lệ", draft.tnDuDo, "hb_tnDuDo") { draft = draft.copy(tnDuDo = it) }
-                        AutoNumberRow("Sức mạnh cần đạt (0 = không cộng)", tnStrText, "", 99999, "hb_tnStr") { tnStrText = it }
-                        AutoNumberRow("Thân pháp cần đạt (0 = không cộng)", tnDexText, "", 99999, "hb_tnDex") { tnDexText = it }
-                        AutoNumberRow("Sinh khí cần đạt (0 = không cộng)", tnVitText, "", 99999, "hb_tnVit") { tnVitText = it }
-                        AutoNumberRow("Nội công cần đạt (0 = không cộng)", tnEngText, "", 99999, "hb_tnEng") { tnEngText = it }
-                        AutoCheckRow("📋 Kỹ năng theo bảng – lưu bảng kỹ năng lúc đủ cấp CS, sau CS cộng lại đúng bảng đó", draft.skTheoBang, "hb_skTheoBang") { draft = draft.copy(skTheoBang = it) }
-                        AutoCheckRow("➕ Tự cộng điểm tiềm năng và võ công (ô trong Trợ Thủ của game)", draft.tuCongDiem, "hb_tuCongDiem") { draft = draft.copy(tuCongDiem = it) }
+                        Text("➕ Cộng điểm: auto dùng ô \"Tự cộng điểm tiềm năng và võ công\" của game, nhánh tiềm năng \"Tự nhận diện\". Auto không tự cộng điểm nữa.", color = Color(0xFF94A3B8), fontSize = 10.sp)
                         AutoCheckRow("Tự Chuyển Sinh khi đủ cấp (CS1–10: 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300)", draft.autoCs, "hb_autoCs") { draft = draft.copy(autoCs = it) }
                         AutoNumberRow("Tạm dừng khi bạn tự bấm trong game", pauseSecText, "giây", 600, "hb_pauseSec") { pauseSecText = it }
                     }
@@ -468,7 +461,7 @@ fun AutoConfigDialog(
                         },
                         topColor = Color(0xFF0F7657),
                         bottomColor = Color(0xFF064E3B),
-                        bevelColor = Color(0xFF03291E),
+                        bevelColor = Color(0xFF14162D),
                         borderHighlight = Color(0xFFF6E2A6),
                         cornerRadius = 8.dp,
                         depth = 3.dp,
@@ -510,9 +503,9 @@ fun AutoConfigDialog(
                     Spacer(modifier = Modifier.weight(1f))
                     JxButton3D(
                         onClick = onDismiss,
-                        topColor = Color(0xFF23322C),
-                        bottomColor = Color(0xFF121B17),
-                        bevelColor = Color(0xFF060A08),
+                        topColor = Color(0xFF24274D),
+                        bottomColor = Color(0xFF131429),
+                        bevelColor = Color(0xFF060710),
                         borderHighlight = Color(0xFFE6C67A).copy(alpha = 0.6f),
                         cornerRadius = 8.dp,
                         depth = 2.5.dp,
@@ -549,7 +542,7 @@ private fun AfterDailyActionSelector(
             .padding(start = 24.dp, end = 2.dp, bottom = 6.dp)
             .testTag("auto_after_daily_section"),
         shape = RoundedCornerShape(6.dp),
-        color = Color(0xB80A110E),
+        color = Color(0xB80B0C19),
         border = BorderStroke(1.dp, if (enabled) Color(0xFF10B981) else Color(0xFF334155))
     ) {
         Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {
@@ -603,7 +596,7 @@ private fun AfterDailyActionSelector(
                             .fillMaxWidth()
                             .heightIn(min = 40.dp)
                             .clip(boxShape)
-                            .background(Color(0xC7131E1A))
+                            .background(Color(0xC715172D))
                             .border(
                                 1.dp,
                                 if (afterDailyFarm && farmMap.isNotBlank()) Color(0xFF10B981) else Color(0xFF475569),
@@ -634,7 +627,7 @@ private fun AfterDailyActionSelector(
                         expanded = mapExpanded,
                         onDismissRequest = { mapExpanded = false },
                         modifier = Modifier
-                            .background(Color(0xB80A110E))
+                            .background(Color(0xB80B0C19))
                             .heightIn(max = 320.dp)
                     ) {
                         listOf("Mạc Bắc Thảo Nguyên", "Vi sơn đảo").forEach { mName ->
@@ -702,7 +695,7 @@ private fun AfterDailyActionSelector(
                             .weight(1f)
                             .heightIn(min = 36.dp)
                             .clip(shape)
-                            .background(if (isSel) Color(0xFF065F46) else Color(0xC7131E1A))
+                            .background(if (isSel) Color(0xFF065F46) else Color(0xC715172D))
                             .border(1.dp, if (isSel) Color(0xFF10B981) else Color(0xFF475569), shape)
                             .clickable { onSelectThapMode(modeKey) }
                             .testTag(tag),
@@ -807,7 +800,7 @@ private fun MainSkill9xSelector(
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
                         .clip(boxShape)
-                        .background(Color(0xB80A110E))
+                        .background(Color(0xB80B0C19))
                         .border(1.dp, if (effectiveSectLabel != null) Color(0xFFE6C67A) else Color(0xFF475569), boxShape)
                         .clickable { sectExpanded = true }
                         .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -834,7 +827,7 @@ private fun MainSkill9xSelector(
                     expanded = sectExpanded,
                     onDismissRequest = { sectExpanded = false },
                     modifier = Modifier
-                        .background(Color(0xB80A110E))
+                        .background(Color(0xB80B0C19))
                         .heightIn(max = 320.dp)
                 ) {
                     DropdownMenuItem(
@@ -880,7 +873,7 @@ private fun MainSkill9xSelector(
                         .fillMaxWidth()
                         .heightIn(min = 44.dp)
                         .clip(boxShape)
-                        .background(Color(0xB80A110E))
+                        .background(Color(0xB80B0C19))
                         .border(
                             1.dp,
                             if (selectedSkill != null) Color(0xFF10B981) else Color(0xFF475569),
@@ -913,7 +906,7 @@ private fun MainSkill9xSelector(
                     expanded = skillExpanded,
                     onDismissRequest = { skillExpanded = false },
                     modifier = Modifier
-                        .background(Color(0xB80A110E))
+                        .background(Color(0xB80B0C19))
                         .heightIn(max = 320.dp)
                 ) {
                     DropdownMenuItem(
@@ -1001,7 +994,7 @@ private fun OrbitStyleSelector(
                 val bgColor = when {
                     isSelected && isOrbitEnabled -> Color(0xFF065F46)
                     isSelected -> Color(0xFF1E3A5F)
-                    else -> Color(0xB80A110E)
+                    else -> Color(0xB80B0C19)
                 }
                 val borderColor = when {
                     isSelected && isOrbitEnabled -> Color(0xFF10B981)
@@ -1091,7 +1084,7 @@ private fun CraftChip(text: String, selected: Boolean, tag: String, onClick: () 
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(6.dp))
-            .background(if (selected) Color(0xFF581C87) else Color(0xC7131E1A))
+            .background(if (selected) Color(0xFF581C87) else Color(0xC715172D))
             .border(1.dp, if (selected) Color(0xFFC084FC) else Color(0xFF475569), RoundedCornerShape(6.dp))
             .clickable { onClick() }
             .padding(horizontal = 8.dp, vertical = 6.dp)
@@ -1195,7 +1188,7 @@ private fun HbSection(title: String, content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
         shape = RoundedCornerShape(6.dp),
-        color = Color(0xB80A110E),
+        color = Color(0xB80B0C19),
         border = BorderStroke(1.dp, Color(0xFF334155))
     ) {
         Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)) {

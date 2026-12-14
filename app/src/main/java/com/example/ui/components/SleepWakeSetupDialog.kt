@@ -93,9 +93,9 @@ fun SleepWakeSetupDialog(
                 ) {
                     JxButton3D(
                         onClick = onOpenDndSettings,
-                        topColor = if (hasDndPolicyAccess) Color(0xFF21312B) else JxAmberPrimary,
-                        bottomColor = if (hasDndPolicyAccess) Color(0xFF111A16) else JxAmberDeep,
-                        bevelColor = if (hasDndPolicyAccess) Color(0xFF060A08) else JxAmberBevel,
+                        topColor = if (hasDndPolicyAccess) Color(0xFF23264A) else JxAmberPrimary,
+                        bottomColor = if (hasDndPolicyAccess) Color(0xFF121327) else JxAmberDeep,
+                        bevelColor = if (hasDndPolicyAccess) Color(0xFF060710) else JxAmberBevel,
                         borderHighlight = JxGoldLight.copy(alpha = 0.7f),
                         cornerRadius = 7.dp,
                         depth = 2.5.dp,
@@ -121,9 +121,9 @@ fun SleepWakeSetupDialog(
 
                     JxButton3D(
                         onClick = onOpenDisplaySettings,
-                        topColor = Color(0xFF21312B),
-                        bottomColor = Color(0xFF111A16),
-                        bevelColor = Color(0xFF060A08),
+                        topColor = Color(0xFF23264A),
+                        bottomColor = Color(0xFF121327),
+                        bevelColor = Color(0xFF060710),
                         borderHighlight = JxGoldPrimary.copy(alpha = 0.55f),
                         cornerRadius = 7.dp,
                         depth = 2.5.dp,

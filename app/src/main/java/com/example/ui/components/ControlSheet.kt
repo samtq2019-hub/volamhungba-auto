@@ -93,7 +93,7 @@ import com.example.ui.theme.JxSurfaceGlass
 import java.util.Locale
 
 private val SheetBg = JxSurfaceGlass
-private val ChipIdleFill = Color(0xFF1A2621)
+private val ChipIdleFill = Color(0xFF1B1D3A)
 private val ChipIdleBorder = Color(0xFF33473F)
 private val ChipIdleText = JxMutedText
 private val ChipSelectedFill = JxJadePrimary
@@ -196,7 +196,7 @@ fun ControlSheet(
                         .fillMaxWidth()
                         .heightIn(min = 120.dp, max = 260.dp)
                         .clip(RoundedCornerShape(7.dp))
-                        .background(Color(0xCC060B09))
+                        .background(Color(0xCC070711))
                         .border(1.dp, JxGoldPrimary.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
                         .verticalScroll(rememberScrollState())
                         .padding(8.dp),
@@ -267,7 +267,7 @@ fun ControlSheet(
                         .fillMaxWidth()
                         .heightIn(min = 120.dp, max = 340.dp)
                         .clip(RoundedCornerShape(7.dp))
-                        .background(Color(0xCC060B09))
+                        .background(Color(0xCC070711))
                         .border(1.dp, JxGoldPrimary.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
                         .verticalScroll(rememberScrollState())
                         .padding(8.dp),
@@ -329,7 +329,7 @@ fun ControlSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF040806).copy(alpha = 0.34f))
+                    .background(Color(0xFF05050C).copy(alpha = 0.34f))
                     .clickable(interactionSource = null, indication = null) {
                         onInteract()
                         onDismiss()
@@ -450,9 +450,9 @@ fun ControlSheet(
                                     onInteract()
                                     onDismiss()
                                 },
-                                topColor = Color(0xFF283A33),
-                                bottomColor = Color(0xFF141E1A),
-                                bevelColor = Color(0xFF070C0A),
+                                topColor = Color(0xFF2A2D58),
+                                bottomColor = Color(0xFF15172E),
+                                bevelColor = Color(0xFF080812),
                                 borderHighlight = JxGoldPrimary.copy(alpha = 0.6f),
                                 cornerRadius = 7.dp,
                                 depth = 2.dp,
@@ -946,7 +946,7 @@ fun ControlSheet(
                                 .weight(1f)
                                 .height(36.dp)
                                 .clip(RoundedCornerShape(7.dp))
-                                .background(Color(0xB80A110E))
+                                .background(Color(0xB80B0C19))
                                 .border(1.dp, JxGoldPrimary.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
                                 .padding(horizontal = 8.dp),
                             contentAlignment = Alignment.CenterStart
@@ -1143,9 +1143,9 @@ private fun StepButton(
     JxButton3D(
         onClick = onClick,
         enabled = enabled,
-        topColor = Color(0xFF23342D),
-        bottomColor = Color(0xFF121C18),
-        bevelColor = Color(0xFF060B09),
+        topColor = Color(0xFF25284F),
+        bottomColor = Color(0xFF13152A),
+        bevelColor = Color(0xFF070711),
         borderHighlight = JxGoldPrimary.copy(alpha = 0.65f),
         cornerRadius = 7.dp,
         depth = 2.5.dp,
@@ -1260,8 +1260,8 @@ private fun SegmentButton(
     JxButton3D(
         onClick = onClick,
         topColor = if (selected) ChipSelectedFill else ChipIdleFill,
-        bottomColor = if (selected) JxJadeDeep else Color(0xFF0E1512),
-        bevelColor = if (selected) JxJadeBevel else Color(0xFF050807),
+        bottomColor = if (selected) JxJadeDeep else Color(0xFF0F1020),
+        bevelColor = if (selected) JxJadeBevel else Color(0xFF05060D),
         borderHighlight = if (selected) ChipSelectedBorder else ChipIdleBorder,
         cornerRadius = 7.dp,
         depth = 2.5.dp,

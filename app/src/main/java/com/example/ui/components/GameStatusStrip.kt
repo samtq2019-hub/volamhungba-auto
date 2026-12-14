@@ -63,12 +63,12 @@ import com.example.ui.theme.JxJadePrimary
 import com.example.ui.theme.JxMutedText
 import com.example.webview.GameTabManager
 
-private val StripBg = Color(0xFF09100D)
+private val StripBg = Color(0xFF0A0B18)
 private val StripBorder = Color(0x6EE6C67A)
-private val CellIdleTop = Color(0xFF1A2621)
-private val CellIdleBottom = Color(0xFF0E1512)
-private val CellIdleBevel = Color(0xFF050908)
-private val CellIdleBorder = Color(0xFF2D3E37)
+private val CellIdleTop = Color(0xFF1B1D3A)
+private val CellIdleBottom = Color(0xFF0F1020)
+private val CellIdleBevel = Color(0xFF06060E)
+private val CellIdleBorder = Color(0xFF2D3160)
 private val CellSelectedTop = JxJadePrimary
 private val CellSelectedBottom = JxJadeDeep
 private val CellSelectedBevel = JxJadeBevel
@@ -115,7 +115,7 @@ fun GameStatusStrip(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(stripHeight)
-                        .background(Brush.verticalGradient(listOf(Color(0xFF131D19), Color(0xFF080D0B))))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF14162C), Color(0xFF090914))))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -173,7 +173,7 @@ fun GameStatusStrip(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(stripHeight)
-                        .background(Brush.verticalGradient(listOf(Color(0xFF131D19), Color(0xFF080D0B))))
+                        .background(Brush.verticalGradient(listOf(Color(0xFF14162C), Color(0xFF090914))))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)

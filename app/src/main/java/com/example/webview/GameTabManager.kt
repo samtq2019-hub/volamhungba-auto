@@ -130,7 +130,7 @@ class GameTabManager(
     val characterStatsList: StateFlow<List<CharacterStats>> = _characterStatsList.asStateFlow()
 
     // 15/12: gio Boss The Gioi / Boss Hoang Kim cho thanh boss tren dien thoai
-    data class BossTele(val tgOn: Boolean, val tgSeen: Long, val gbNext: Long, val at: Long)
+    data class BossTele(val tgOn: Boolean, val tgSeen: Long, val gbNext: Long, val at: Long, val tgNext: Long = -1L, val uyThac: Boolean = false)
     private val _bossTele = MutableStateFlow<Map<Int, BossTele>>(emptyMap())
     val bossTele: StateFlow<Map<Int, BossTele>> = _bossTele.asStateFlow()
 
@@ -2203,7 +2203,9 @@ class GameTabManager(
                                 tgOn = x.optInt("tgOn", 0) == 1,
                                 tgSeen = x.optLong("tgSeen", 0L),
                                 gbNext = x.optLong("gbNext", -1L),
-                                at = now
+                                at = now,
+                                tgNext = x.optLong("tgNext", -1L),
+                                uyThac = x.optBoolean("uyThac", false)
                             ))
                         }
                     }
@@ -2218,6 +2220,13 @@ class GameTabManager(
                     val actionStatus = json.optString("actionStatus", "").trim()
 
                     val mergedDaTau = if (daTau.isNotBlank()) daTau else prev.daTauQuest
+                    // 15/12: đọc tên, cấp, CS, phái từ auto (trước đây chỉ có tiền tệ)
+                    val xo = json.optJSONObject("x")
+                    val xTen = xo?.optString("ten", "")?.trim().orEmpty()
+                    val xPhai = xo?.optString("phai", "")?.trim().orEmpty()
+                    val xLvl = xo?.optInt("lvl", 0) ?: 0
+                    val xCs = xo?.optInt("cs", 0) ?: 0
+                    val nextLevel = if (xLvl > 0) (if (xCs > 0) "$xLvl · CS $xCs" else "$xLvl") else prev.level
 
                     val nextStatus = if (actionStatus.isNotBlank()) {
                         lastGameLogAtMs[tabIndex] = now
@@ -2233,6 +2242,11 @@ class GameTabManager(
                         daTauQuest = mergedDaTau,
                         knbVan = if (knbInfo.isNotBlank()) knbInfo else prev.knbVan,
                         lastStatus = nextStatus,
+                        characterName = if (xTen.isNotBlank() && xTen != "undefined") xTen else prev.characterName,
+                        sect = if (xPhai.isNotBlank() && xPhai != "undefined") xPhai else prev.sect,
+                        level = nextLevel,
+                        state = if (xTen.isNotBlank() && prev.state == TabLifecycleState.LOGGING_IN) TabLifecycleState.IN_GAME else prev.state,
+                        isOnline = if (xTen.isNotBlank()) true else prev.isOnline,
                         lastUpdateEpoch = now
                     )
                     _characterStatsList.value = currentList

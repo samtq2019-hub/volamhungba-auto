@@ -93,7 +93,7 @@ fun HeaderBar(
             .fillMaxWidth()
             .height(44.dp)
             .testTag("app_header_bar"),
-        color = Color(0xFF0A110E),
+        color = Color(0xFF0B0C19),
         border = BorderStroke(1.dp, JxGoldPrimary.copy(alpha = 0.42f))
     ) {
         Row(
@@ -101,7 +101,7 @@ fun HeaderBar(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        colors = listOf(Color(0xFF15221D), Color(0xFF0A100D))
+                        colors = listOf(Color(0xFF171933), Color(0xFF0B0B18))
                     )
                 )
                 .jxGlassReflection(0.8f)
@@ -115,9 +115,9 @@ fun HeaderBar(
                 if (!isSidebarVisible || isPortrait) {
                     JxButton3D(
                         onClick = onToggleSidebar,
-                        topColor = Color(0xFF1F322B),
-                        bottomColor = Color(0xFF101A16),
-                        bevelColor = Color(0xFF050908),
+                        topColor = Color(0xFF23264A),
+                        bottomColor = Color(0xFF121327),
+                        bevelColor = Color(0xFF06060E),
                         borderHighlight = JxGoldPrimary.copy(alpha = 0.7f),
                         cornerRadius = 6.dp,
                         depth = 2.dp,
@@ -239,9 +239,9 @@ private fun FpsLockButton(
     val isEco = (fps == 30)
     JxButton3D(
         onClick = onToggleFps,
-        topColor = if (isEco) JxAmberPrimary else Color(0xFF1F2D27),
-        bottomColor = if (isEco) JxAmberDeep else Color(0xFF101815),
-        bevelColor = if (isEco) JxAmberBevel else Color(0xFF050807),
+        topColor = if (isEco) JxAmberPrimary else Color(0xFF202345),
+        bottomColor = if (isEco) JxAmberDeep else Color(0xFF111225),
+        bevelColor = if (isEco) JxAmberBevel else Color(0xFF05060D),
         borderHighlight = if (isEco) JxGoldLight else JxGoldPrimary.copy(alpha = 0.45f),
         cornerRadius = 6.dp,
         depth = 2.dp,
@@ -368,7 +368,7 @@ private fun ViewModeButton(
         DropdownMenu(
             expanded = viewMenuExpanded,
             onDismissRequest = { onToggleViewMenu(false) },
-            modifier = Modifier.background(Color(0xFF101915))
+            modifier = Modifier.background(Color(0xFF111326))
         ) {
             DropdownMenuItem(
                 text = {
@@ -429,9 +429,9 @@ private fun SingleTabQuickChips(
             val sel = (selectedTabIndex == index)
             JxButton3D(
                 onClick = { onSelectTab(index) },
-                topColor = if (sel) JxJadePrimary else Color(0xFF1A2621),
-                bottomColor = if (sel) JxJadeDeep else Color(0xFF0E1512),
-                bevelColor = if (sel) JxJadeBevel else Color(0xFF050807),
+                topColor = if (sel) JxJadePrimary else Color(0xFF1B1D3A),
+                bottomColor = if (sel) JxJadeDeep else Color(0xFF0F1020),
+                bevelColor = if (sel) JxJadeBevel else Color(0xFF05060D),
                 borderHighlight = if (sel) JxGoldLight else JxGoldPrimary.copy(alpha = 0.35f),
                 cornerRadius = 5.dp,
                 depth = 2.dp,

@@ -52,7 +52,7 @@ private fun hhmm(t: Long): String {
 
 private fun cdTxt(ms: Long): String {
     val s = (ms / 1000).coerceAtLeast(0)
-    return "%02d:%02d".format(s / 60, s % 60)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%02d:%02d".format(s / 60, s % 60)
 }
 
 @Composable
@@ -66,20 +66,28 @@ fun BossTimerBar(tabManager: GameTabManager, modifier: Modifier = Modifier) {
         }
     }
 
-    var tgOn = false
-    var tgSeen = 0L
-    var hkOn = false
-    var hkNext = -1L
+    // 15/12: lich he thong - Boss TG phut 29/59 (toi da 20 phut), Boss HK phut 19/49 (25 phut),
+    // Lua Trai 00,03..21 gio VN (30 phut). Chi tin tab bao moi nhat trong 60 giay.
+    var best: GameTabManager.BossTele? = null
     for (b in tele.values) {
-        if (now - b.at > 5 * 60_000L) continue
-        if (b.tgOn) tgOn = true
-        if (b.tgSeen > tgSeen) tgSeen = b.tgSeen
-        if (b.gbNext == 0L) hkOn = true
-        else if (b.gbNext > now && (hkNext < 0 || b.gbNext < hkNext)) hkNext = b.gbNext
+        if (b.uyThac || now - b.at > 60_000L) continue
+        if (best == null || b.at > best.at) best = b
     }
-    var tgNext = if (tgSeen > 0) tgSeen else nextByMin(now, 29)
-    while (tgNext <= now) tgNext += HALF_HOUR
-    if (hkNext < 0) hkNext = nextByMin(now, 19, 30)
+    val tgSince = now - (nextByMin(now, 29, 10) - HALF_HOUR)
+    val hkSince = now - (nextByMin(now, 19, 0) - HALF_HOUR)
+    val tgOn = best?.tgOn == true && tgSince < 21 * 60_000L
+    val tgNext = best?.tgNext?.takeIf { it > now } ?: nextByMin(now, 29, 10)
+    val hkOn = best?.gbNext == 0L && hkSince < 26 * 60_000L
+    val hkNext = best?.gbNext?.takeIf { it > now && it - now <= 31 * 60_000L } ?: nextByMin(now, 19, 0)
+    val vn = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
+    vn.timeInMillis = now
+    val vh = vn.get(Calendar.HOUR_OF_DAY)
+    val ltOn = vh % 3 == 0 && vn.get(Calendar.MINUTE) < 30
+    vn.set(Calendar.MINUTE, if (ltOn) 30 else 0)
+    vn.set(Calendar.SECOND, 0)
+    vn.set(Calendar.MILLISECOND, 0)
+    if (!ltOn) vn.add(Calendar.HOUR_OF_DAY, 3 - vh % 3)
+    val ltT = vn.timeInMillis
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -90,17 +98,18 @@ fun BossTimerBar(tabManager: GameTabManager, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .height(26.dp)
                 .padding(horizontal = 6.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            BossPill("🌍 Boss TG", tgOn, tgNext, now, Modifier.weight(1f))
-            BossPill("🐲 Boss HK", hkOn, hkNext, now, Modifier.weight(1f))
+            BossPill("🌍 TG", tgOn, tgNext, now, Modifier.weight(1f))
+            BossPill("🐲 HK", hkOn, hkNext, now, Modifier.weight(1f))
+            BossPill("🔥 Lửa", ltOn, ltT, now, Modifier.weight(1f), showLeftWhenOn = true)
         }
     }
 }
 
 @Composable
-private fun BossPill(title: String, on: Boolean, next: Long, now: Long, modifier: Modifier) {
+private fun BossPill(title: String, on: Boolean, next: Long, now: Long, modifier: Modifier, showLeftWhenOn: Boolean = false) {
     val left = next - now
     val soon = !on && left <= 5 * 60_000L
     val accent = when {
@@ -117,22 +126,22 @@ private fun BossPill(title: String, on: Boolean, next: Long, now: Long, modifier
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = title,
                 color = Color(0xFFECE8E0),
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Clip
             )
             Text(
-                text = if (on) "Đang có" else "${hhmm(next)} · ${cdTxt(left)}",
+                text = if (on) (if (showLeftWhenOn) "Có · ${cdTxt(left)}" else "Đang có") else if (left >= 3_600_000L) hhmm(next) else "${hhmm(next)} · ${cdTxt(left)}",
                 color = accent,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
             )

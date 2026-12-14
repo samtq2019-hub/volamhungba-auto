@@ -146,8 +146,8 @@ fun AccountDialog(
                     unfocusedTextColor = JxIvoryText,
                     focusedLabelColor = JxGoldLight,
                     unfocusedLabelColor = JxMutedText,
-                    focusedContainerColor = Color(0x99080E0B),
-                    unfocusedContainerColor = Color(0x80080E0B)
+                    focusedContainerColor = Color(0x99090A15),
+                    unfocusedContainerColor = Color(0x80090A15)
                 )
 
                 OutlinedTextField(
@@ -254,9 +254,9 @@ fun AccountDialog(
                     Row {
                         JxButton3D(
                             onClick = onDismiss,
-                            topColor = Color(0xFF23322C),
-                            bottomColor = Color(0xFF121B17),
-                            bevelColor = Color(0xFF060A08),
+                            topColor = Color(0xFF24274D),
+                            bottomColor = Color(0xFF131429),
+                            bevelColor = Color(0xFF060710),
                             borderHighlight = JxGoldPrimary.copy(alpha = 0.5f),
                             cornerRadius = 7.dp,
                             depth = 2.5.dp,

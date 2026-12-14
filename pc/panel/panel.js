@@ -129,7 +129,7 @@
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
   var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, dtVangTu: 0, dtLdtMoi: false, satThu: false, satThuCap: 90, satThuNgay: 3, satThuGiu: 0, ldtSo: 0, knbGiu: 0,
-    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, thapReset: false, thapResetMax: 50, thapResetTang: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, tuDangNhapLai: true, tatXoayChieu: true, pkAuto: false, pkBoQua: 'Age', pkChiYeu: true, csNhanh: false, csNhanhLv: 80, csNhanhPb: 'hsl', csNhanhSauDt: true, pbGiuLuot: true, tuCongDiem: false, tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0, skTheoBang: false };
+    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, thapReset: false, thapResetMax: 50, thapResetTang: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, tuDangNhapLai: true, tatXoayChieu: true, pkAuto: false, pkBoQua: 'Age', pkChiYeu: true, csNhanh: false, csNhanhLv: 80, csNhanhPb: 'hsl', csNhanhSauDt: true, pbGiuLuot: true, tuCongDiem: true, tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0, skTheoBang: false };
   var ZONES_VN = ['Dược Vương Cốc (1–10)', 'Hoa Sơn (10–20)', 'Kiếm Các Tây Bắc (20–30)', 'Thục Cương sơn (30–40)', 'Thanh Thành sơn (40–50)', 'Thiên Tâm động (50–60)', 'Hoành Sơn Phái (60–70)', 'Lâm Du Quan (70–80)', 'Chân núi Trường Bạch (80–90)', 'Sa Mạc 1 (90–100)', 'Sa Mạc 2 (100–110)', 'Tiến Cúc động (110–120)', 'Khoả Lang động (120–130)', 'Sa Mạc 3 (130–140)', 'Trường Bạch sơn Nam (140–150)', 'Trường Bạch sơn Bắc (150–160)', 'Phong Lăng độ (160–170)', 'Mạc Cao Quật (170–180)', 'Băng Hà động (180–190)', 'Dương Trung động (190–200)', 'Map Train Cấp 200 (200–250)', 'Map Train Cấp 300 (250–300)'];
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -352,9 +352,9 @@
     p.appendChild(c);
 
     c = card('Hoạt động theo giờ (ưu tiên cao nhất: bỏ ngay việc không mất lượt, về Luyện Công rồi đi)');
-    c.appendChild(grid([mkCheck('🌍 Boss Thế Giới (ưu tiên 1)', 'bossTg', 'Mỗi 30 phút, top 10 sát thương có quà. Đang đánh Boss Hoàng Kim / Lửa Trại cũng bỏ để đi, xong quay lại'),
-      mkCheck('👑 Boss Hoàng Kim (ưu tiên 2)', 'bossHk', 'Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại Lửa Trại'),
-      mkCheck('🔥 Lửa Trại (ưu tiên 3)', 'luaTrai', '00, 03, 06 … 21 giờ, 30 phút: đứng ở Quảng Trường Ba Lăng Huyện nhận kinh nghiệm, hết giờ thì về việc khác')]));
+    c.appendChild(grid([mkCheck('🌍 Boss Thế Giới (ưu tiên 1)', 'bossTg', 'Theo lịch hệ thống: mỗi 30 phút (khoảng phút 29 và 59), ở tối đa 20 phút, top 10 sát thương có quà. Đang đánh Boss Hoàng Kim / Lửa Trại cũng bỏ để đi, xong quay lại'),
+      mkCheck('👑 Boss Hoàng Kim (ưu tiên 2)', 'bossHk', 'Theo lịch hệ thống: 4 tướng luân phiên mỗi 30 phút (khoảng phút 19 và 49), mỗi tướng ở 25 phút. Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại'),
+      mkCheck('🔥 Lửa Trại (ưu tiên 3)', 'luaTrai', 'Theo lịch hệ thống: 00, 03, 06 … 21 giờ, kéo dài 30 phút. Đứng ở Quảng Trường Ba Lăng Huyện nhận kinh nghiệm, hết giờ thì về việc khác')]));
     c.appendChild(el('div', 'hint', 'Tới giờ: Phó bản, CS nhanh, Leo Tháp, Nhiệm Vụ bỏ ngay (không mất lượt). Sát Thủ, Boss tuần, Tông Sư đã trừ lượt nên đánh nốt (1–3 phút) rồi mới đi.'));
     p.appendChild(c);
 
@@ -400,10 +400,7 @@
     c = card('Chuyển Sinh');
     c.appendChild(grid([mkCheck('⚡ CS nhanh (sau Chuyển Sinh)', 'csNhanh', 'Cấp còn thấp sau CS: vào Phó bản cao nhất, đánh tới ải kế cuối (VD 6/7, 7/8) thì ra, không đánh ải cuối (game chỉ trừ lượt khi vượt qua phó bản → không mất lượt), vào lại liên tục tới cấp bên cạnh rồi về chế độ chính (Dã Tẩu / Luyện công / Lửa Trại) tới khi đủ cấp CS. Thua 3 lần/15 phút ở 1 phó bản thì xuống phó bản thấp hơn. Boss HK / Lửa Trại vẫn ưu tiên.'), mkNum('CS nhanh (Phó bản) tới cấp', 'csNhanhLv', 'mặc định 90 cho mọi mốc CS, rồi chạy Dã Tẩu (tự dùng Lệnh Bài Dã Tẩu khi hết lượt, 1 lệnh = 20 nhiệm vụ) tới khi đủ cấp CS. 0 = cấp cần CS − 10', 300), mkSelect('Phó bản CS nhanh', 'csNhanhPb', [['hsl', 'Hoa Sơn 190 (nhiều kinh nghiệm nhất)'], ['mcb', 'Mạc Cao 170'], ['kct', 'Kiếm Các 140'], ['pdq', 'Phong Đô 110']])]));
     c.appendChild(grid([mkCheck('📜 CS nhanh xong → chạy Dã Tẩu tới khi đủ cấp CS', 'csNhanhSauDt', 'Đủ cấp dừng CS nhanh thì chuyển chế độ Nhiệm Vụ (Dã Tẩu – nhiều kinh nghiệm) cho tới khi đủ cấp Chuyển Sinh'), mkCheck('🗓 Giữ lượt Phó bản cho CS nhanh, đi PB hằng ngày sát 24 giờ', 'pbGiuLuot', 'Vượt hết 2 lượt/ngày thì nút PB khóa → CS nhanh không vào được. Auto để dành lượt, tự tính thời gian để đi xong các PB còn lượt trước 24 giờ (qua ngày game làm mới)')]));
-    c.appendChild(grid([mkCheck('🎯 Tiềm năng: tự cộng tới chỉ số cần đạt', 'tnTuDat', 'Ghi chỉ số muốn có vào 4 ô dưới (VD Sức mạnh 1000, Thân pháp 50). Mỗi khi có điểm tiềm năng (lên cấp / sau Chuyển Sinh) auto bấm nút + của game: đủ yêu cầu đồ đang mặc trước, rồi lấp chỉ số còn thiếu ít trước; đủ hết thì dừng, điểm dư để nguyên cho bạn tự cộng. Bật mục này thì ô "Tự cộng điểm" của game bị tắt để không cộng chồng.'), mkCheck('📋 Kỹ năng: cộng theo bảng đã lưu', 'skTheoBang', 'Lúc đủ cấp Chuyển Sinh, auto lưu bảng kỹ năng đang có (cấp từng kỹ năng); sau CS có điểm là bấm + cộng lại đúng bảng đó (chiêu chính trước, kỹ năng chưa đủ cấp mở thì chờ). Nhật ký ghi bảng đã lưu.')]));
-    c.appendChild(grid([mkCheck('👕 Cộng đủ yêu cầu đồ đang mặc trước (sức mạnh / thân pháp…), còn lại chia theo tỉ lệ', 'tnDuDo')]));
-    c.appendChild(grid([mkNum('Sức mạnh cần đạt', 'tnStr', '0 = không cộng', 99999), mkNum('Thân pháp cần đạt', 'tnDex', '0 = không cộng', 99999), mkNum('Sinh khí cần đạt', 'tnVit', '0 = không cộng', 99999), mkNum('Nội công cần đạt', 'tnEng', '0 = không cộng', 99999)]));
-    c.appendChild(grid([mkCheck('➕ Tự cộng điểm tiềm năng và võ công', 'tuCongDiem', 'Bật ô "Tự cộng điểm tiềm năng và võ công" trong Trợ Thủ của game – mỗi lần lên cấp game tự cộng (hợp với CS nhanh)')]));
+    c.appendChild(el('div', 'hint', '➕ Cộng điểm: auto dùng ô "Tự cộng điểm tiềm năng và võ công" của game (Trợ Thủ), nhánh tiềm năng "Tự nhận diện". Auto không tự cộng điểm nữa.'));
     c.appendChild(grid([mkCheck('Tự Chuyển Sinh khi đủ cấp', 'autoCs', 'CS 1–10: cấp 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300')]));
     p.appendChild(c);
     p.scrollTop = keepScroll;
@@ -826,21 +823,27 @@
     function cdTxt(ms) { var d = Math.max(0, Math.round(ms / 1000)), h = Math.floor(d / 3600), m = Math.floor(d % 3600 / 60), s = d % 60; return (h > 0 ? h + ':' : '') + p2(m) + ':' + p2(s); }
     function hhmm(t) { var v = new Date(t + 7 * 3600000); return p2(v.getUTCHours()) + ':' + p2(v.getUTCMinutes()); }
     function nextByMin(min0, sec0) { var now = Date.now(), d = new Date(now); d.setUTCSeconds(sec0 || 0, 0); d.setUTCMinutes(min0); var t = d.getTime(); while (t <= now) t += 30 * 60e3; while (t - 30 * 60e3 > now) t -= 30 * 60e3; return t; }
+    // 15/12: lich he thong - Boss TG phut 29/59 (toi da 20 phut), Boss HK phut 19/49 (25 phut), Lua Trai 00,03..21 gio (30 phut).
+    // Chi tin du lieu cua tab bao moi nhat (trong 60 giay), con lai tinh theo lich.
+    function sinceSpawn(min0, sec0) { var n = nextByMin(min0, sec0); return Date.now() - (n - 30 * 60e3); }
     function bossInfo() {
-      var tgOn = false, tgSeen = 0, hkOn = false, hkNext = null, now = Date.now();
+      var now = Date.now(), best = null, bt = 0;
       ((S.config && S.config.accounts) || []).forEach(function (a, i) {
-        var tl = S.tele[i], x = tl && tl.d && tl.d.x; if (!x || now - tl.t > 5 * 60e3) return;
-        if (x.tgOn) tgOn = true; if (x.tgSeen > tgSeen) tgSeen = x.tgSeen;
-        if (x.gbNext === 0) hkOn = true; else if (x.gbNext > now && (hkNext == null || x.gbNext < hkNext)) hkNext = x.gbNext;
+        var tl = S.tele[i], x = tl && tl.d && tl.d.x; if (!x || x.uyThac || now - tl.t > 60e3) return;
+        if (tl.t > bt) { bt = tl.t; best = x; }
       });
-      var tgNext; if (tgSeen) { tgNext = tgSeen; while (tgNext <= now) tgNext += 30 * 60e3; } else tgNext = nextByMin(29);
-      if (!hkNext) hkNext = nextByMin(19, 30);
-      return { tgOn: tgOn, tgNext: tgNext, hkOn: hkOn, hkNext: hkNext };
+      var tgOn = !!(best && best.tgOn) && sinceSpawn(29, 10) < 21 * 60e3;
+      var tgNext = (best && best.tgNext > now) ? best.tgNext : nextByMin(29, 10);
+      var hkOn = !!(best && best.gbNext === 0) && sinceSpawn(19, 0) < 26 * 60e3;
+      var hkNext = (best && best.gbNext > now && best.gbNext - now <= 31 * 60e3) ? best.gbNext : nextByMin(19, 0);
+      var lt = nextLuaTrai(), ltOn = lt === 0, ltNext, ltEnd = 0;
+      if (ltOn) { var d = new Date(now + 7 * 3600e3); d.setUTCMinutes(30, 0, 0); ltEnd = d.getTime() - 7 * 3600e3; ltNext = ltEnd; } else ltNext = now + lt;
+      return { tgOn: tgOn, tgNext: tgNext, hkOn: hkOn, hkNext: hkNext, ltOn: ltOn, ltNext: ltNext, ltEnd: ltEnd };
     }
-    function bossPill(ic, ten, on, nx) {
+    function bossPill(ic, ten, on, nx, endT) {
       var left = nx - Date.now(), soon = !on && left <= 5 * 60e3;
       return '<span class="bp' + (on ? ' on' : soon ? ' soon' : '') + '"><span class="bt">' + ic + ' ' + ten + '</span>' +
-        (on ? '<span class="cd">Đang có</span>' : '<span>' + hhmm(nx) + ' · còn</span><span class="cd">' + cdTxt(left) + '</span>') + '</span>';
+        (on ? '<span class="cd">Đang có' + (endT ? ' · còn ' + cdTxt(endT - Date.now()) : '') + '</span>' : '<span>' + hhmm(nx) + ' · còn</span><span class="cd">' + cdTxt(left) + '</span>') + '</span>';
     }
     function renderBoss() {
       var b = $('#bossBox'); if (!b) return;
@@ -853,9 +856,9 @@
         var tip = 'CPU, GPU: cả app (chia ' + PF.cores + ' nhân) · RAM: cả máy ' + sysP + '%, app dùng ' + (ram / 1024).toFixed(1) + ' GB · app đã chạy ' + (PF.upMin >= 60 ? Math.floor(PF.upMin / 60) + ' giờ ' : '') + (PF.upMin % 60) + ' phút';
         sys = '<span class="sys' + (cpuP >= 80 || sysP >= 90 ? ' hot' : '') + '" title="' + tip + '">CPU ' + cpuP + '% · RAM ' + sysP + '% · GPU ' + gpuP + '%</span>';
       }
-      var html = bossPill('🌍', 'Boss Thế Giới', bi.tgOn, bi.tgNext) + bossPill('🐲', 'Boss Hoàng Kim', bi.hkOn, bi.hkNext) + sys;
+      var html = bossPill('🌍', 'Boss Thế Giới', bi.tgOn, bi.tgNext) + bossPill('🐲', 'Boss Hoàng Kim', bi.hkOn, bi.hkNext) + bossPill('🔥', 'Lửa Trại', bi.ltOn, bi.ltNext, bi.ltEnd) + sys;
       if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
-      b.classList.toggle('soon', bi.tgOn || bi.hkOn || bi.tgNext - Date.now() <= 300e3 || bi.hkNext - Date.now() <= 300e3);
+      b.classList.toggle('soon', bi.tgOn || bi.hkOn || bi.ltOn || bi.tgNext - Date.now() <= 300e3 || bi.hkNext - Date.now() <= 300e3);
     }
     renderBoss(); setInterval(renderBoss, 1000);
     API.onState(function (d) {
