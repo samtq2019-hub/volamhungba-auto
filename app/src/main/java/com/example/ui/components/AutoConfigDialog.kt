@@ -138,10 +138,10 @@ fun AutoConfigDialog(
         thapTu = parseClamped(thapTuText, 23),
         hkMaxPhut = parseClamped(hkMaxText, 25),
         csNhanhLv = parseClamped(csnLvText, 300),
-        tnStr = parseClamped(tnStrText, 5),
-        tnDex = parseClamped(tnDexText, 5),
-        tnVit = parseClamped(tnVitText, 5),
-        tnEng = parseClamped(tnEngText, 5),
+        tnStr = parseClamped(tnStrText, 99999),
+        tnDex = parseClamped(tnDexText, 99999),
+        tnVit = parseClamped(tnVitText, 99999),
+        tnEng = parseClamped(tnEngText, 99999),
         uyThacDen = parseClamped(uyThacDenText, 23),
         dtGoldMax = parseClamped(dtGoldMaxText, 100_000)
     )
@@ -371,16 +371,16 @@ fun AutoConfigDialog(
                         }
                     }
                     HbSection("Chuyển Sinh & khác") {
-                        AutoCheckRow("⚡ CS nhanh: sau Chuyển Sinh vào Phó bản cao nhất, tới ải cuối thì ra (chưa vượt = không mất lượt), vào lại tới cấp bên dưới rồi về chế độ chính", draft.csNhanh, "hb_csNhanh") { draft = draft.copy(csNhanh = it) }
+                        AutoCheckRow("⚡ CS nhanh: sau Chuyển Sinh vào Phó bản cao nhất, tới ải kế cuối (6/7, 7/8) thì ra (chưa vượt = không mất lượt), vào lại tới cấp bên dưới rồi về chế độ chính", draft.csNhanh, "hb_csNhanh") { draft = draft.copy(csNhanh = it) }
                         AutoCheckRow("📜 CS nhanh xong → chạy Dã Tẩu tới khi đủ cấp CS", draft.csNhanhSauDt, "hb_csNhanhSauDt") { draft = draft.copy(csNhanhSauDt = it) }
                         AutoCheckRow("🗓 Giữ lượt Phó bản cho CS nhanh, đi PB hằng ngày sát 24 giờ (tự tính giờ cho kịp)", draft.pbGiuLuot, "hb_pbGiuLuot") { draft = draft.copy(pbGiuLuot = it) }
                         AutoNumberRow("CS nhanh (Phó bản) tới cấp – rồi Dã Tẩu tới khi đủ cấp CS (0 = cấp CS − 10)", csnLvText, "cấp", 300, "hb_csNhanhLv") { csnLvText = it }
-                        AutoCheckRow("🎯 Tiềm năng tự đặt – mỗi cấp cộng (game cho 5 điểm/cấp, sau CS chia cả cục theo tỉ lệ; tắt Tự cộng của game)", draft.tnTuDat, "hb_tnTuDat") { draft = draft.copy(tnTuDat = it) }
+                        AutoCheckRow("🎯 Tiềm năng: tự cộng tới chỉ số cần đạt ở 4 ô dưới (VD Sức mạnh 1000, Thân pháp 50) – đủ thì dừng, điểm dư để bạn tự cộng; tắt Tự cộng của game", draft.tnTuDat, "hb_tnTuDat") { draft = draft.copy(tnTuDat = it) }
                         AutoCheckRow("👕 Cộng đủ yêu cầu đồ đang mặc trước (sức mạnh / thân pháp…), còn lại chia theo tỉ lệ", draft.tnDuDo, "hb_tnDuDo") { draft = draft.copy(tnDuDo = it) }
-                        AutoNumberRow("Sức mạnh / cấp", tnStrText, "điểm", 5, "hb_tnStr") { tnStrText = it }
-                        AutoNumberRow("Thân pháp / cấp", tnDexText, "điểm", 5, "hb_tnDex") { tnDexText = it }
-                        AutoNumberRow("Sinh khí / cấp", tnVitText, "điểm", 5, "hb_tnVit") { tnVitText = it }
-                        AutoNumberRow("Nội công / cấp", tnEngText, "điểm", 5, "hb_tnEng") { tnEngText = it }
+                        AutoNumberRow("Sức mạnh cần đạt (0 = không cộng)", tnStrText, "", 99999, "hb_tnStr") { tnStrText = it }
+                        AutoNumberRow("Thân pháp cần đạt (0 = không cộng)", tnDexText, "", 99999, "hb_tnDex") { tnDexText = it }
+                        AutoNumberRow("Sinh khí cần đạt (0 = không cộng)", tnVitText, "", 99999, "hb_tnVit") { tnVitText = it }
+                        AutoNumberRow("Nội công cần đạt (0 = không cộng)", tnEngText, "", 99999, "hb_tnEng") { tnEngText = it }
                         AutoCheckRow("📋 Kỹ năng theo bảng – lưu bảng kỹ năng lúc đủ cấp CS, sau CS cộng lại đúng bảng đó", draft.skTheoBang, "hb_skTheoBang") { draft = draft.copy(skTheoBang = it) }
                         AutoCheckRow("➕ Tự cộng điểm tiềm năng và võ công (ô trong Trợ Thủ của game)", draft.tuCongDiem, "hb_tuCongDiem") { draft = draft.copy(tuCongDiem = it) }
                         AutoCheckRow("Tự Chuyển Sinh khi đủ cấp (CS1–10: 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300)", draft.autoCs, "hb_autoCs") { draft = draft.copy(autoCs = it) }

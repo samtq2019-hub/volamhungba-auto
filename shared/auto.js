@@ -33,7 +33,7 @@
     chongKet: true,
     bossNoRide: true,
     hkBo: true,                             // Boss HK đánh không kịp hạ trước khi boss biến mất (25 phút) → bỏ, về luyện công
-    csNhanh: false,                         // CS nhanh: sau Chuyển Sinh (cấp thấp) vào Phó bản cao nhất, đánh tới ải cuối thì ra (chưa vượt = không mất lượt), vào lại – tới cấp csNhanhLv thì về chế độ chính
+    csNhanh: false,                         // CS nhanh: sau Chuyển Sinh (cấp thấp) vào Phó bản cao nhất, đánh tới ải kế cuối thì ra (chưa vượt = không mất lượt), vào lại – tới cấp csNhanhLv thì về chế độ chính
     csNhanhLv: 80,                          // CS nhanh (Phó bản) tới cấp này rồi chạy Dã Tẩu tới khi đủ cấp CS (mọi mốc CS); 0 = cấp cần CS − 10
     csNhanhSauDt: true,                     // CS nhanh xong (đủ cấp dừng) → chế độ Nhiệm Vụ (Dã Tẩu, nhiều kinh nghiệm) tới khi đủ cấp CS
     pbGiuLuot: true,                        // đang dùng CS nhanh: giữ lượt Phó bản trong ngày (vượt hết lượt là nút PB khóa, CS nhanh không vào được) – tới gần 24 giờ mới đi cho kịp trước khi qua ngày
@@ -374,31 +374,35 @@
   }
   async function tabGo(t) { var b = $('#tabs [data-t="' + t + '"]'); if (!b) return false; if (!/\bon\b/.test(b.className)) { b.click(); await sl(600); } return true; }
   function tabNow() { var b = $('#tabs [data-t].on'); return b ? b.dataset.t : ''; }
+  // Tiềm năng tự đặt: 4 ô = CHỈ SỐ CẦN ĐẠT (tổng hiển thị = gốc của phái + điểm đã cộng), 0 = không cộng chỉ số đó.
+  // Đủ yêu cầu đồ đang mặc trước (tnDuDo), rồi lấp chỉ số thiếu ít trước; đủ hết thì dừng, điểm dư để nguyên cho bạn tự cộng.
+  function tnPlan() {
+    var s = S(); if (!cfg.tnTuDat || !s || !(s.attrPts > 0) || !s.attr) return null;
+    var tg = { str: +cfg.tnStr || 0, dex: +cfg.tnDex || 0, vit: +cfg.tnVit || 0, eng: +cfg.tnEng || 0 };
+    var RQ = g('ATTR_REQ') || { 32: 'str', 33: 'dex', 34: 'vit', 35: 'eng' };
+    var hs = {}; try { var hf = g('heroStart'); hs = (typeof hf === 'function' && hf()) || {}; } catch (e) { hs = {}; }
+    var sim = Object.assign({}, s.attr), pts = s.attrPts | 0, plan = { str: 0, dex: 0, vit: 0, eng: 0 }, n = 0;
+    function put(k, d) { d = Math.min(pts, Math.max(0, d | 0)); if (d > 0) { plan[k] += d; sim[k] = (sim[k] | 0) + d; pts -= d; n += d; } }
+    if (cfg.tnDuDo !== false) {
+      var need = {}, eq = s.eq || {};
+      Object.keys(eq).forEach(function (slot) { var it = eq[slot]; (it && it.req || []).forEach(function (r) { var k = RQ[r[0]]; if (k) need[k] = Math.max(need[k] || 0, (r[1] | 0) - (hs[k] | 0)); }); });
+      TN_K.forEach(function (k) { put(k, (need[k] | 0) - (sim[k] | 0)); });
+    }
+    TN_K.filter(function (k) { return tg[k] > 0; })
+      .map(function (k) { return { k: k, d: tg[k] - ((hs[k] | 0) + (sim[k] | 0)) }; })
+      .sort(function (a, b) { return a.d - b.d; })
+      .forEach(function (x) { put(x.k, x.d); });
+    return { plan: plan, n: n, left: pts, tg: tg, hs: hs };
+  }
   async function tnSpend() {
-    var s = S(); if (!cfg.tnTuDat || !s || !(s.attrPts > 0) || !s.attr) return 0;
-    var w = [+cfg.tnStr || 0, +cfg.tnDex || 0, +cfg.tnVit || 0, +cfg.tnEng || 0], sw = w[0] + w[1] + w[2] + w[3];
-    if (sw <= 0) return 0;
+    var P = tnPlan(); if (!P) return 0;
+    if (!P.n) {                                             // đủ hết chỉ số đã đặt → dừng, không mở bảng nhân vật nữa
+      if (Date.now() - (A.tnDoneT || 0) > 30 * 60e3) { A.tnDoneT = Date.now(); log('[Tiềm năng] Đã đủ chỉ số đặt (' + TN_K.filter(function (k) { return P.tg[k] > 0; }).map(function (k) { return TN_N[k] + ' ' + P.tg[k]; }).join(' · ') + ') → dừng, còn ' + (S().attrPts | 0) + ' điểm để bạn tự cộng'); }
+      return 0;
+    }
     await closeModal();
     if (!(await tabGo('char'))) return 0;
-    var add = { str: 0, dex: 0, vit: 0, eng: 0 }, n = 0, guard = 0;
-    var RQ = g('ATTR_REQ') || { 32: 'str', 33: 'dex', 34: 'vit', 35: 'eng' };
-    function gearNeed() {                                  // còn thiếu bao nhiêu điểm để đủ yêu cầu đồ đang mặc (heroStart: chỉ số gốc của phái – hàm đọc dữ liệu)
-      var out = null; if (cfg.tnDuDo === false) return out;
-      var hs = {}; try { var f = g('heroStart'); hs = (typeof f === 'function' && f()) || {}; } catch (e) { hs = {}; }
-      var eq = S().eq || {}, at = S().attr;
-      Object.keys(eq).forEach(function (slot) { var it = eq[slot]; (it && it.req || []).forEach(function (r) { var k = RQ[r[0]]; if (!k) return; var d = (r[1] | 0) - ((hs[k] | 0) + (at[k] | 0)); if (d > 0) { out = out || {}; out[k] = Math.max(out[k] || 0, d); } }); });
-      return out;
-    }
-    // tính trước cả cục: đủ yêu cầu đồ → phần còn lại theo tỉ lệ; rồi mỗi chỉ số bấm + 1 lần, ghi số điểm vào ô, bấm "Cộng"
-    var sim = Object.assign({}, S().attr), pts = S().attrPts | 0, plan = { str: 0, dex: 0, vit: 0, eng: 0 };
-    var hs = {}; try { var hf = g('heroStart'); hs = (typeof hf === 'function' && hf()) || {}; } catch (e) { hs = {}; }
-    var need = {}; if (cfg.tnDuDo !== false) { var eq = S().eq || {}; Object.keys(eq).forEach(function (slot) { var it = eq[slot]; (it && it.req || []).forEach(function (r) { var k = RQ[r[0]]; if (k) need[k] = Math.max(need[k] || 0, (r[1] | 0) - (hs[k] | 0)); }); }); }
-    TN_K.forEach(function (k) { var d = Math.min(pts, Math.max(0, (need[k] | 0) - (sim[k] | 0))); if (d > 0) { plan[k] += d; sim[k] += d; pts -= d; } });
-    while (pts > 0 && guard++ < 100000) {
-      var tot = pts, best = null, bd = -Infinity; TN_K.forEach(function (k) { tot += sim[k] | 0; });
-      TN_K.forEach(function (k, i) { if (!w[i]) return; var d = tot * w[i] / sw - (sim[k] | 0); if (d > bd) { bd = d; best = k; } });
-      var step = Math.max(1, Math.floor(pts / 20)); plan[best] += step; sim[best] += step; pts -= step;
-    }
+    var add = { str: 0, dex: 0, vit: 0, eng: 0 }, n = 0, plan = P.plan;
     for (var ki = 0; ki < TN_K.length; ki++) {
       var k = TN_K[ki], want = Math.min(plan[k], S().attrPts | 0); if (want <= 0) continue;
       var b = $('button.plus[data-a="' + k + '"]'); if (!b || b.disabled) break;
@@ -409,7 +413,7 @@
       var got = before - (S().attrPts | 0); if (got > 0) { add[k] += got; n += got; }
       if (vis($('#modal'))) { var no = $('#apNo'); if (no) { no.click(); await sl(300); } }
     }
-    if (n) log('[Tiềm năng] Cộng ' + n + ' điểm: ' + TN_K.filter(function (k) { return add[k]; }).map(function (k) { return TN_N[k] + ' +' + add[k]; }).join(', ') + ' → ' + TN_K.map(function (k) { return TN_N[k] + ' ' + (S().attr[k] | 0); }).join(' · '));
+    if (n) log('[Tiềm năng] Cộng ' + n + ' điểm: ' + TN_K.filter(function (k) { return add[k]; }).map(function (k) { return TN_N[k] + ' +' + add[k]; }).join(', ') + ' → ' + TN_K.map(function (k) { return TN_N[k] + ' ' + ((P.hs[k] | 0) + (S().attr[k] | 0)) + (P.tg[k] > 0 ? '/' + P.tg[k] : ''); }).join(' · ') + ((S().attrPts | 0) > 0 ? ' · còn ' + (S().attrPts | 0) + ' điểm để bạn tự cộng' : ''));
     return n;
   }
   async function skSpend() {
@@ -446,7 +450,9 @@
   }
   async function ptsSpend(force) {
     var s = S(); if (!ownPts() || !s) return;
-    var need = (cfg.tnTuDat && s.attrPts > 0) || (cfg.skTheoBang && s.skPts > 0 && skPending());
+    var tp = cfg.tnTuDat && s.attrPts > 0 ? tnPlan() : null;
+    var need = (tp && tp.n > 0) || (cfg.skTheoBang && s.skPts > 0 && skPending());
+    if (tp && !tp.n) await tnSpend();                      // chỉ để ghi nhật ký "đã đủ" (không mở bảng)
     if (!need || userBusy()) return;
     if (!force && Date.now() - (A.ptsSpT || 0) < 8e3) return; A.ptsSpT = Date.now();
     var t0 = tabNow();
@@ -518,7 +524,7 @@
       }
       CSN.run = { id: id, t: t0, x: x0, reb: rebOf(s) };
       CSN.id = id; CSN.entered = true; CSN.selfOut = false; CSN.n++; CSN.enterFail = 0; if (!CSN.lv0) CSN.lv0 = s.lvl | 0;
-      log('[CS nhanh] Lượt ' + CSN.n + ': vào ' + dgName(id) + ' (cấp ' + (s.lvl | 0) + ', đánh tới ải cuối thì ra – chưa vượt nên không mất lượt)');
+      log('[CS nhanh] Lượt ' + CSN.n + ': vào ' + dgName(id) + ' (cấp ' + (s.lvl | 0) + ', đánh tới ải kế cuối thì ra – chưa vượt nên không mất lượt)');
     } else {
       csnFail(id); CSN.enterFail++;
       var Rd = g('R'); if (Rd && Rd.deadT > 0) CSN.enterFail--;   // đang trọng thương: chờ hồi, không tính là lỗi
@@ -531,9 +537,10 @@
     try {
       if (A.act !== 'csn' || CSN.outBusy) return;
       var R = g('R'), d = R && R.dg; if (!d || d.kind !== 'dg' || !d.d) return;
-      var rooms = d.d.rooms | 0; if (!rooms || (d.room | 0) < rooms) return;
+      // ra ở ải KẾ CUỐI (VD 6/7, 7/8): acc khỏe hạ ải cuối chỉ vài giây, chờ tới ải cuối thì không kịp ra → vượt phó bản, mất lượt
+      var rooms = d.d.rooms | 0; if (!rooms || (d.room | 0) < Math.max(1, rooms - 1)) return;
       CSN.outBusy = true; CSN.selfOut = true;
-      var s = S(); log('[CS nhanh] Tới ải ' + d.room + '/' + rooms + ' → ra (cấp ' + (s.lvl | 0) + '), vào lại');
+      var s = S(); log('[CS nhanh] Tới ải ' + d.room + '/' + rooms + ' → ra luôn, bỏ ải cuối (cấp ' + (s.lvl | 0) + '), vào lại');
       dgOut().then(function () { CSN.outBusy = false; }, function () { CSN.outBusy = false; });
     } catch (e) { CSN.outBusy = false; }
   }
@@ -1136,7 +1143,15 @@
     var reach = (O && O.g && typeof same === 'function') ? en.filter(function (e) { return same(H.x, H.y, e.x, e.y); }).length : en.length;
     var near = en.filter(function (e) { return Math.hypot(e.x - H.x, e.y - H.y) < 700; }).length;
     var why = '';
-    if (idle > 30e3 && en.length === 0) why = 'không có quái nào trên bãi';
+    // đứng im 20 giây (không di chuyển, không hạ quái): 1) kiểm tra ô Tự đánh – tắt thì bật lại rồi theo dõi tiếp; 2) còn tự đánh mà vẫn đứng → đổi bãi 2 lần (lần 1 có thể còn lag)
+    if (idle > 20e3 && moved < 40) {
+      if (s.ctrl !== 'auto' && typeof g('setCtrl') === 'function') {
+        A.stT = now; A.stX = H.x; A.stY = H.y;
+        g('setCtrl')('auto'); log('[Chống kẹt] Đứng im ' + Math.round(idle / 1000) + ' giây, ô Tự đánh đang tắt → bật lại, theo dõi tiếp'); return true;
+      }
+      why = 'đứng im ' + Math.round(idle / 1000) + ' giây không di chuyển / không đánh (Tự đánh vẫn bật)';
+    }
+    else if (idle > 30e3 && en.length === 0) why = 'không có quái nào trên bãi';
     else if (idle > 30e3 && reach === 0) why = 'nhân vật kẹt ở chỗ không đi tới quái được';
     else if (idle > 45e3 && moved < 40 && near === 0) why = 'đứng yên, không có quái ở gần';
     else if (idle > 45e3 && moved < 40) why = 'đứng yên không đánh';
@@ -1154,14 +1169,18 @@
     }
     return await stuckHop(why);
   }
-  async function stuckHop(why) {
+  async function stuckHop(why) {   // đổi sang bãi khác 2 lần (lần 1 có thể còn lag, chưa hết kẹt) rồi về bãi cũ
     var cur = zoneNow(); if (cur < 0) return false;
     var other = zoneOk(cur - 1) ? cur - 1 : zoneOk(cur + 1) ? cur + 1 : -1;
     if (other < 0) return false;
-    log('[Chống kẹt] ' + why + ' ở ' + zoneName(cur) + ' → sang ' + zoneName(other) + ' rồi quay lại');
-    if (!(await pickZone(other, true))) return false;
-    await sl(3000);
-    await pickZone(cur, true); A.farmT = Date.now();
+    log('[Chống kẹt] ' + why + ' ở ' + zoneName(cur) + ' → đổi sang ' + zoneName(other) + ' 2 lần rồi quay lại');
+    for (var k = 0; k < 2; k++) {
+      if (!(await pickZone(other, true))) return k > 0;
+      await sl(3000);
+      await pickZone(cur, true); A.farmT = Date.now();
+      await sl(3000);
+    }
+    var H = g('H'); A.stT = Date.now(); A.stX = H && H.x; A.stY = H && H.y;
     return true;
   }
 

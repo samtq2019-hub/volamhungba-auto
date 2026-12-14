@@ -204,6 +204,16 @@
       c.innerHTML = '<div class="nm"><span class="dot' + (run ? ' run' : '') + '"></span>' + esc(a.name) + '</div>' +
         '<div class="lv" data-lv="' + i + '">' + esc(lvText(i)) + '</div>' +
         '<div class="st">' + (run ? 'Đang mở' : 'Chưa mở') + ' · Auto ' + (auto ? 'BẬT' : 'tắt') + '</div>';
+      // nút bật / tắt auto riêng cho từng acc ngay ở danh sách bên trái
+      var tg = el('button', 'acctg ' + (auto ? 'on' : 'off'), auto ? '■ Tắt auto' : '⚡ Bật auto');
+      tg.title = auto ? 'Đang BẬT auto cho acc này – bấm để tắt' : 'Auto đang tắt – bấm để bật cho acc này';
+      tg.onclick = function (ev) {
+        ev.stopPropagation();
+        if (!a.cfg) a.cfg = {};
+        a.cfg.on = !auto;
+        API.saveConfig(S.config).then(function () { renderAll(); toast((a.cfg.on ? 'Đã BẬT auto: ' : 'Đã tắt auto: ') + a.name); });
+      };
+      c.appendChild(tg);
       c.onclick = function () { S.sel = i; renderAll(); showTab('game'); setTimeout(function () { try { reportLayout(); } catch (e) {} }, 60); };
       box.appendChild(c);
     });
@@ -374,11 +384,11 @@
     p.appendChild(c);
 
     c = card('Chuyển Sinh');
-    c.appendChild(grid([mkCheck('⚡ CS nhanh (sau Chuyển Sinh)', 'csNhanh', 'Cấp còn thấp sau CS: vào Phó bản cao nhất, đánh tới ải cuối thì ra (game chỉ trừ lượt khi vượt qua phó bản → không mất lượt), vào lại liên tục tới cấp bên cạnh rồi về chế độ chính (Dã Tẩu / Luyện công / Lửa Trại) tới khi đủ cấp CS. Thua 3 lần/15 phút ở 1 phó bản thì xuống phó bản thấp hơn. Boss HK / Lửa Trại vẫn ưu tiên.'), mkNum('CS nhanh (Phó bản) tới cấp', 'csNhanhLv', 'mặc định 90 cho mọi mốc CS, rồi chạy Dã Tẩu (tự dùng Lệnh Bài Dã Tẩu khi hết lượt, 1 lệnh = 20 nhiệm vụ) tới khi đủ cấp CS. 0 = cấp cần CS − 10', 300), mkSelect('Phó bản CS nhanh', 'csNhanhPb', [['hsl', 'Hoa Sơn 190 (nhiều kinh nghiệm nhất)'], ['mcb', 'Mạc Cao 170'], ['kct', 'Kiếm Các 140'], ['pdq', 'Phong Đô 110']])]));
+    c.appendChild(grid([mkCheck('⚡ CS nhanh (sau Chuyển Sinh)', 'csNhanh', 'Cấp còn thấp sau CS: vào Phó bản cao nhất, đánh tới ải kế cuối (VD 6/7, 7/8) thì ra, không đánh ải cuối (game chỉ trừ lượt khi vượt qua phó bản → không mất lượt), vào lại liên tục tới cấp bên cạnh rồi về chế độ chính (Dã Tẩu / Luyện công / Lửa Trại) tới khi đủ cấp CS. Thua 3 lần/15 phút ở 1 phó bản thì xuống phó bản thấp hơn. Boss HK / Lửa Trại vẫn ưu tiên.'), mkNum('CS nhanh (Phó bản) tới cấp', 'csNhanhLv', 'mặc định 90 cho mọi mốc CS, rồi chạy Dã Tẩu (tự dùng Lệnh Bài Dã Tẩu khi hết lượt, 1 lệnh = 20 nhiệm vụ) tới khi đủ cấp CS. 0 = cấp cần CS − 10', 300), mkSelect('Phó bản CS nhanh', 'csNhanhPb', [['hsl', 'Hoa Sơn 190 (nhiều kinh nghiệm nhất)'], ['mcb', 'Mạc Cao 170'], ['kct', 'Kiếm Các 140'], ['pdq', 'Phong Đô 110']])]));
     c.appendChild(grid([mkCheck('📜 CS nhanh xong → chạy Dã Tẩu tới khi đủ cấp CS', 'csNhanhSauDt', 'Đủ cấp dừng CS nhanh thì chuyển chế độ Nhiệm Vụ (Dã Tẩu – nhiều kinh nghiệm) cho tới khi đủ cấp Chuyển Sinh'), mkCheck('🗓 Giữ lượt Phó bản cho CS nhanh, đi PB hằng ngày sát 24 giờ', 'pbGiuLuot', 'Vượt hết 2 lượt/ngày thì nút PB khóa → CS nhanh không vào được. Auto để dành lượt, tự tính thời gian để đi xong các PB còn lượt trước 24 giờ (qua ngày game làm mới)')]));
-    c.appendChild(grid([mkCheck('🎯 Tiềm năng: tự đặt (mỗi cấp cộng bao nhiêu điểm)', 'tnTuDat', 'Mỗi cấp game cho 5 điểm tiềm năng; sau Chuyển Sinh trả lại cả cục. Auto bấm nút + của game chia theo tỉ lệ 4 ô dưới (VD 3·1·1·0 = 60% Sức mạnh, 20% Thân pháp, 20% Sinh khí). Bật mục này thì ô "Tự cộng điểm" của game bị tắt để không cộng chồng.'), mkCheck('📋 Kỹ năng: cộng theo bảng đã lưu', 'skTheoBang', 'Lúc đủ cấp Chuyển Sinh, auto lưu bảng kỹ năng đang có (cấp từng kỹ năng); sau CS có điểm là bấm + cộng lại đúng bảng đó (chiêu chính trước, kỹ năng chưa đủ cấp mở thì chờ). Nhật ký ghi bảng đã lưu.')]));
+    c.appendChild(grid([mkCheck('🎯 Tiềm năng: tự cộng tới chỉ số cần đạt', 'tnTuDat', 'Ghi chỉ số muốn có vào 4 ô dưới (VD Sức mạnh 1000, Thân pháp 50). Mỗi khi có điểm tiềm năng (lên cấp / sau Chuyển Sinh) auto bấm nút + của game: đủ yêu cầu đồ đang mặc trước, rồi lấp chỉ số còn thiếu ít trước; đủ hết thì dừng, điểm dư để nguyên cho bạn tự cộng. Bật mục này thì ô "Tự cộng điểm" của game bị tắt để không cộng chồng.'), mkCheck('📋 Kỹ năng: cộng theo bảng đã lưu', 'skTheoBang', 'Lúc đủ cấp Chuyển Sinh, auto lưu bảng kỹ năng đang có (cấp từng kỹ năng); sau CS có điểm là bấm + cộng lại đúng bảng đó (chiêu chính trước, kỹ năng chưa đủ cấp mở thì chờ). Nhật ký ghi bảng đã lưu.')]));
     c.appendChild(grid([mkCheck('👕 Cộng đủ yêu cầu đồ đang mặc trước (sức mạnh / thân pháp…), còn lại chia theo tỉ lệ', 'tnDuDo')]));
-    c.appendChild(grid([mkNum('Sức mạnh / cấp', 'tnStr', '', 5), mkNum('Thân pháp / cấp', 'tnDex', '', 5), mkNum('Sinh khí / cấp', 'tnVit', '', 5), mkNum('Nội công / cấp', 'tnEng', '', 5)]));
+    c.appendChild(grid([mkNum('Sức mạnh cần đạt', 'tnStr', '0 = không cộng', 99999), mkNum('Thân pháp cần đạt', 'tnDex', '0 = không cộng', 99999), mkNum('Sinh khí cần đạt', 'tnVit', '0 = không cộng', 99999), mkNum('Nội công cần đạt', 'tnEng', '0 = không cộng', 99999)]));
     c.appendChild(grid([mkCheck('➕ Tự cộng điểm tiềm năng và võ công', 'tuCongDiem', 'Bật ô "Tự cộng điểm tiềm năng và võ công" trong Trợ Thủ của game – mỗi lần lên cấp game tự cộng (hợp với CS nhanh)')]));
     c.appendChild(grid([mkCheck('Tự Chuyển Sinh khi đủ cấp', 'autoCs', 'CS 1–10: cấp 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300')]));
     p.appendChild(c);

@@ -221,10 +221,10 @@ data class AutoConfig(
         o.put("tuCongDiem", tuCongDiem)
         o.put("tnTuDat", tnTuDat)
         o.put("tnDuDo", tnDuDo)
-        o.put("tnStr", tnStr.coerceIn(0, 5))
-        o.put("tnDex", tnDex.coerceIn(0, 5))
-        o.put("tnVit", tnVit.coerceIn(0, 5))
-        o.put("tnEng", tnEng.coerceIn(0, 5))
+        o.put("tnStr", tnStr.coerceIn(0, 99999))
+        o.put("tnDex", tnDex.coerceIn(0, 99999))
+        o.put("tnVit", tnVit.coerceIn(0, 99999))
+        o.put("tnEng", tnEng.coerceIn(0, 99999))
         o.put("skTheoBang", skTheoBang)
         o.put("thap", thap)
         o.put("thapAfterMode", normalizeThapAfterMode(thapAfterMode))
@@ -683,10 +683,10 @@ data class AutoConfig(
                 tuCongDiem = o.optBoolean("tuCongDiem", DEF.tuCongDiem),
                 tnTuDat = o.optBoolean("tnTuDat", DEF.tnTuDat),
                 tnDuDo = o.optBoolean("tnDuDo", DEF.tnDuDo),
-                tnStr = o.optInt("tnStr", 0).coerceIn(0, 5),
-                tnDex = o.optInt("tnDex", 0).coerceIn(0, 5),
-                tnVit = o.optInt("tnVit", 0).coerceIn(0, 5),
-                tnEng = o.optInt("tnEng", 0).coerceIn(0, 5),
+                tnStr = o.optInt("tnStr", 0).coerceIn(0, 99999),
+                tnDex = o.optInt("tnDex", 0).coerceIn(0, 99999),
+                tnVit = o.optInt("tnVit", 0).coerceIn(0, 99999),
+                tnEng = o.optInt("tnEng", 0).coerceIn(0, 99999),
                 skTheoBang = o.optBoolean("skTheoBang", DEF.skTheoBang),
                 uyThac = o.optBoolean("uyThac", DEF.uyThac),
                 uyThacTu = o.optInt("uyThacTu", DEF.uyThacTu).coerceIn(0, 23),
