@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, powerMonitor, Notification, shell, net, Tray, Menu, nativeImage, session } = require('electron');
+const { app, BrowserWindow, WebContentsView, ipcMain, globalShortcut, powerSaveBlocker, powerMonitor, Notification, shell, net, Tray, Menu, nativeImage, session, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -987,8 +987,20 @@ function showPanelFront() {
   try { if (hidden) setHidden(false); } catch (eH) {}
   try { if (panel && !panel.isDestroyed()) { if (panel.isMinimized()) panel.restore(); panel.show(); panel.focus(); } } catch (eP) {}
 }
+let updAsking = false;
+function updAsk(remote) {   // hộp thoại Windows (luôn nằm trên khung game) hỏi cập nhật ngay
+  if (updAsking || !panel || panel.isDestroyed()) return;
+  updAsking = true;
+  dialog.showMessageBox(panel, {
+    type: 'info', title: 'Võ Lâm Hùng Bá – có bản PC mới',
+    message: 'Có bản PC mới build ' + remote + ' (đang dùng build ' + localBuild() + ').',
+    detail: 'Cập nhật xong app tự khởi động lại và mở lại các acc đang chạy (game đăng nhập lại).',
+    buttons: ['⬆ Cập nhật ngay', 'Để sau'], defaultId: 0, cancelId: 1, noLink: true
+  }).then((r) => { updAsking = false; if (r && r.response === 0) downloadAndApply(); }).catch(() => { updAsking = false; });
+}
 function updAlert(remote) {
   try { if (panel && !panel.isDestroyed() && !panel.isFocused()) panel.flashFrame(true); } catch (eF) {}
+  if (!hidden) updAsk(remote);
   if (hidden && !(config.hide && config.hide.notifyWhenHidden)) return;
   try {
     if (!Notification.isSupported()) return;
@@ -1047,6 +1059,7 @@ function restoreReopen() {
   addLog(-1, 'Da cap nhat xong (build ' + localBuild() + ') -> tu mo lai ' + ids.length + ' acc dang chay truoc do');
   ids.forEach((i, k) => setTimeout(() => { try { openGame(i); } catch (e) {} }, 2500 + k * 3000));
 }
+function webContents_all() { try { return require('electron').webContents.getAllWebContents(); } catch (e) { return []; } }
 function applyUpdate() {
   if (updState.state !== 'ready' || !fs.existsSync(updState.file)) return false;
   const cur = process.env.PORTABLE_EXECUTABLE_FILE;
@@ -1056,14 +1069,18 @@ function applyUpdate() {
   const script = [
     '@echo off', 'set N=0', 'ping 127.0.0.1 -n 3 >nul', ':retry',
     'move /y "' + updState.file + '" "' + cur + '" >nul 2>&1',
-    'if errorlevel 1 (', '  set /a N+=1', '  if %N% GTR 30 goto fail', '  ping 127.0.0.1 -n 2 >nul', '  goto retry', ')',
+    'if errorlevel 1 (', '  set /a N+=1', '  if %N% GTR 60 goto fail', '  ping 127.0.0.1 -n 2 >nul', '  goto retry', ')',
     'start "" "' + cur + '"', 'del "%~f0"', 'exit',
     // Khong thay duoc file (bi khoa / thu muc chi doc): van mo lai ban cu de khong mat app
     ':fail', 'start "" "' + cur + '"', 'del "%~f0"', ''
   ].join('\r\n');
   fs.writeFileSync(bat, script);
   require('child_process').spawn('cmd.exe', ['/c', bat], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
-  quitWhy = 'cập nhật bản mới'; app.quit();
+  quitWhy = 'cập nhật bản mới';
+  // trang game có thể chặn đóng (beforeunload) → app không tắt, file exe bị khóa, cập nhật thất bại → phải tắt tay. Bỏ qua chặn + ép thoát sau 4 giây
+  try { webContents_all().forEach((wc) => { try { wc.on('will-prevent-unload', (ev) => ev.preventDefault()); } catch (e1) {} }); } catch (e0) {}
+  setTimeout(() => { try { flushFileLog(); } catch (e2) {} app.exit(0); }, 4000);
+  app.quit();
   return true;
 }
 ipcMain.handle('p:fix', (e, i, key) => {

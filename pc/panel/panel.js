@@ -801,8 +801,10 @@
       row.appendChild(go); row.appendChild(later); bx.appendChild(row);
       ov.appendChild(bx); document.body.appendChild(ov);
     }
-    API.onUpd(function (u) { renderUpd(u); updPopup(u); });
-    API.updState().then(function (u) { renderUpd(u); updPopup(u); });
+    // (14/12 chiều) bỏ cửa sổ nổi trong bảng: khi đang mở game, khung game (cửa sổ con) đè lên cửa sổ nổi nên không thấy nút, còn lớp nền mờ thì chặn hết các nút bên trái
+    // → không bấm được "Cập nhật ngay" / "Kiểm tra" khi đang mở tab game. Giờ hộp hỏi cập nhật do app (main) bật bằng hộp thoại Windows, luôn nằm trên cùng.
+    API.onUpd(function (u) { renderUpd(u); var o = document.getElementById('updPop'); if (o) o.remove(); });
+    API.updState().then(function (u) { renderUpd(u); });
     API.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); try { var lv = document.querySelector('[data-lv="' + r.i + '"]'); if (lv) { var tx = lvText(r.i); if (lv.textContent !== tx) lv.textContent = tx; } } catch (e) {} });
     setInterval(function () { if (S.tab === 'ov') renderOverview(); }, 15000);
     // Dong ho dem nguoc Boss Hoang Kim (gio Viet Nam GMT+7): 12:00, 15:30, 19:30, 22:00
