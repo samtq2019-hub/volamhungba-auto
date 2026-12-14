@@ -781,8 +781,26 @@
       ck.onclick = function () { ck.disabled = true; API.updCheck(); };
       b.appendChild(ck);
     }
-    API.onUpd(renderUpd);
-    API.updState().then(renderUpd);
+    // 14/12: co ban moi -> bat cua so noi giua man hinh (moi build hien 1 lan; bam "De sau" thi chi con o thanh ben trai)
+    var updPopSeen = '';
+    function updPopup(u) {
+      var old = document.getElementById('updPop');
+      if (!u || u.state !== 'available') { if (old && (!u || u.state !== 'downloading')) old.remove(); return; }
+      if (old || updPopSeen === String(u.ver)) return;
+      var ov = el('div', 'updpop'); ov.id = 'updPop';
+      var bx = el('div', 'updpop-box');
+      bx.appendChild(el('div', 'upt', '🆕 Có bản PC mới: build ' + esc(u.ver)));
+      bx.appendChild(el('div', 'ups', 'Đang dùng build ' + esc(u.cur || '?') + '. Cập nhật xong app tự khởi động lại và mở lại các acc đang chạy (game sẽ đăng nhập lại).'));
+      var row = el('div', 'row');
+      var go = el('button', 'btn pri', '⬆ Cập nhật ngay');
+      var later = el('button', 'btn', 'Để sau');
+      go.onclick = function () { updPopSeen = String(u.ver); go.disabled = true; later.disabled = true; go.textContent = 'Đang bắt đầu tải…'; API.updApply(); setTimeout(function () { ov.remove(); }, 1500); };
+      later.onclick = function () { updPopSeen = String(u.ver); ov.remove(); };
+      row.appendChild(go); row.appendChild(later); bx.appendChild(row);
+      ov.appendChild(bx); document.body.appendChild(ov);
+    }
+    API.onUpd(function (u) { renderUpd(u); updPopup(u); });
+    API.updState().then(function (u) { renderUpd(u); updPopup(u); });
     API.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); try { var lv = document.querySelector('[data-lv="' + r.i + '"]'); if (lv) { var tx = lvText(r.i); if (lv.textContent !== tx) lv.textContent = tx; } } catch (e) {} });
     setInterval(function () { if (S.tab === 'ov') renderOverview(); }, 15000);
     // Dong ho dem nguoc Boss Hoang Kim (gio Viet Nam GMT+7): 12:00, 15:30, 19:30, 22:00

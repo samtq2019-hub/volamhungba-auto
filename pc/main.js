@@ -974,12 +974,28 @@ async function checkUpdate(manual) {
       const rec = { i: -1, ts: Date.now(), title: 'Có bản PC mới (build ' + remote + ')', text: 'Bấm "Cập nhật ngay" ở thanh bên trái để cập nhật' };
       notices.unshift(rec); if (notices.length > 100) notices.length = 100;
       sendPanel('p:notice', rec);
+      updAlert(remote);
     }
   } catch (e) {
     const m = e && e.message ? e.message : String(e);
     if (manual) { updSet('error', 'Kiểm tra lỗi: ' + m, 15000); addLog(-1, 'Kiem tra cap nhat loi: ' + m); }
     else if (wasAvail) updSet('available');
   }
+}
+// 14/12: co ban moi -> bao noi ra ngoai cho de thay: thong bao Windows (bam vao mo app), nhay taskbar; bang tu bat cua so popup (p:upd)
+function showPanelFront() {
+  try { if (hidden) setHidden(false); } catch (eH) {}
+  try { if (panel && !panel.isDestroyed()) { if (panel.isMinimized()) panel.restore(); panel.show(); panel.focus(); } } catch (eP) {}
+}
+function updAlert(remote) {
+  try { if (panel && !panel.isDestroyed() && !panel.isFocused()) panel.flashFrame(true); } catch (eF) {}
+  if (hidden && !(config.hide && config.hide.notifyWhenHidden)) return;
+  try {
+    if (!Notification.isSupported()) return;
+    const n = new Notification({ title: 'Võ Lâm Hùng Bá: có bản PC mới (build ' + remote + ')', body: 'Bấm vào đây để mở app và cập nhật ngay.' });
+    n.on('click', showPanelFront);
+    n.show();
+  } catch (eN) {}
 }
 async function downloadAndApply() {
   if (updState.state === 'ready') return applyUpdate();
