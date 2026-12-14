@@ -336,8 +336,8 @@ fun AutoConfigDialog(
                         AutoNumberRow("Đánh Boss HK tối đa (0 = không giới hạn)", hkMaxText, "phút", 25, "hb_hkMax") { hkMaxText = it }
                     }
                     HbSection("Theo giờ – ưu tiên cao nhất") {
-                        AutoCheckRow("🌍 Boss Thế Giới (ưu tiên 1) – mỗi 30 phút (khoảng phút 29, 59), ở tối đa 20 phút; đang Boss HK / Lửa Trại cũng đi, xong quay lại", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
-                        AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 2) – 4 tướng luân phiên mỗi 30 phút (khoảng phút 19, 49), mỗi tướng 25 phút; tự dịch chuyển tới đánh", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
+                        AutoCheckRow("🌍 Boss Thế Giới (ưu tiên 1) – mỗi 30 phút (phút 00 và 30), ở tối đa 20 phút; đang Boss HK / Lửa Trại cũng đi, xong quay lại", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
+                        AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 2) – 4 tướng luân phiên mỗi 30 phút, mỗi tướng 25 phút, giờ tính riêng từng acc; tự dịch chuyển tới đánh", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
                         AutoCheckRow("🔥 Lửa Trại (ưu tiên 3) – 00, 03 … 21 giờ, kéo dài 30 phút, ở Quảng Trường Ba Lăng Huyện", draft.luaTrai, "hb_luaTrai") { draft = draft.copy(luaTrai = it) }
                         Text("Tới giờ: Phó bản, CS nhanh, Leo Tháp, Nhiệm Vụ bỏ ngay (không mất lượt), về Luyện Công rồi đi. Sát Thủ, Boss tuần, Tông Sư đã trừ lượt nên đánh nốt rồi mới đi.", color = Color(0xFF94A3B8), fontSize = 9.sp)
                     }

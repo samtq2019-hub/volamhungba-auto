@@ -13,6 +13,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -924,15 +927,41 @@ fun ControlSheet(
                         )
                     }
 
-                    Text(
-                        text = "⚔️ VL Hùng Bá · Sáng lập: Thanh Tùng",
-                        color = JxGoldLight,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().testTag("sheet_founder_text")
-                    )
+                    // 15/12 (0.9.37): the hinh mau 1 (kiem khach duoi trang) mang ten app va nguoi sang lap
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .clip(RoundedCornerShape(9.dp))
+                            .border(1.dp, JxGoldPrimary.copy(alpha = 0.55f), RoundedCornerShape(9.dp))
+                            .testTag("sheet_banner"),
+                        contentAlignment = Alignment.CenterStart
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.hb_banner),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xE60C0D1C), Color(0x8C0C0D1C), Color(0x1A0C0D1C))
+                                    )
+                                )
+                        )
+                        Text(
+                            text = "⚔️ VL Hùng Bá · Sáng lập: Thanh Tùng",
+                            color = JxGoldLight,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp).testTag("sheet_founder_text")
+                        )
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

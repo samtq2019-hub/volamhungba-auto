@@ -352,8 +352,8 @@
     p.appendChild(c);
 
     c = card('Hoạt động theo giờ (ưu tiên cao nhất: bỏ ngay việc không mất lượt, về Luyện Công rồi đi)');
-    c.appendChild(grid([mkCheck('🌍 Boss Thế Giới (ưu tiên 1)', 'bossTg', 'Theo lịch hệ thống: mỗi 30 phút (khoảng phút 29 và 59), ở tối đa 20 phút, top 10 sát thương có quà. Đang đánh Boss Hoàng Kim / Lửa Trại cũng bỏ để đi, xong quay lại'),
-      mkCheck('👑 Boss Hoàng Kim (ưu tiên 2)', 'bossHk', 'Theo lịch hệ thống: 4 tướng luân phiên mỗi 30 phút (khoảng phút 19 và 49), mỗi tướng ở 25 phút. Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại'),
+    c.appendChild(grid([mkCheck('🌍 Boss Thế Giới (ưu tiên 1)', 'bossTg', 'Theo lịch hệ thống: mỗi 30 phút (phút 00 và 30), ở tối đa 20 phút, top 10 sát thương có quà. Đang đánh Boss Hoàng Kim / Lửa Trại cũng bỏ để đi, xong quay lại'),
+      mkCheck('👑 Boss Hoàng Kim (ưu tiên 2)', 'bossHk', 'Theo lịch hệ thống: 4 tướng luân phiên mỗi 30 phút, mỗi tướng ở 25 phút, giờ tính riêng từng acc nên không hiện ở thanh giờ chung. Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại'),
       mkCheck('🔥 Lửa Trại (ưu tiên 3)', 'luaTrai', 'Theo lịch hệ thống: 00, 03, 06 … 21 giờ, kéo dài 30 phút. Đứng ở Quảng Trường Ba Lăng Huyện nhận kinh nghiệm, hết giờ thì về việc khác')]));
     c.appendChild(el('div', 'hint', 'Tới giờ: Phó bản, CS nhanh, Leo Tháp, Nhiệm Vụ bỏ ngay (không mất lượt). Sát Thủ, Boss tuần, Tông Sư đã trừ lượt nên đánh nốt (1–3 phút) rồi mới đi.'));
     p.appendChild(c);
@@ -593,10 +593,11 @@
     var n = new Date(d); n.setUTCMinutes(0, 0, 0); n.setUTCHours(h + (3 - h % 3)); return n - d;
   }
   function headCards() {
-    var gbNext = null, gbAct = false;
-    S.config.accounts.forEach(function (a, i) { var tl = S.tele[i], x = tl && tl.d && tl.d.x; if (!x || x.gbNext == null || Date.now() - tl.t > 5 * 60e3) return; if (x.gbNext === 0) gbAct = true; else if (x.gbNext > 0 && (gbNext == null || x.gbNext < gbNext)) gbNext = x.gbNext; });
+    // 15/12 (0.9.37): Boss HK tinh rieng tung acc -> bo o the chung, thay bang Boss The Gioi (phut 00/30, o 20 phut)
+    var now = Date.now(), tgAt = now - now % (30 * 60e3), tgOn = now - tgAt < 20 * 60e3, tgNx = tgAt + 30 * 60e3;
+    S.config.accounts.forEach(function (a, i) { var tl = S.tele[i], x = tl && tl.d && tl.d.x; if (!x || x.uyThac || now - tl.t > 60e3) return; if (x.tgNext > now && x.tgNext - now <= 31 * 60e3) tgNx = x.tgNext; });
     var h = '';
-    h += '<div class="card">👑 Boss Hoàng Kim<br><b>' + (gbAct ? 'Đang có' : gbNext ? mmss(gbNext - Date.now()) : '—') + '</b></div>';
+    h += '<div class="card">🌍 Boss Thế Giới<br><b>' + (tgOn ? 'Đang có' : mmss(tgNx - now)) + '</b></div>';
     var lt = nextLuaTrai(); h += '<div class="card">🔥 Lửa Trại<br><b>' + (lt === 0 ? 'Đang diễn ra' : mmss(lt)) + '</b></div>';
     if (PF) {
       var cpu = PF.ui.cpu + PF.other.cpu, ram = PF.ui.ramMB + PF.other.ramMB; PF.rows.forEach(function (r) { cpu += r.cpu; ram += r.ramMB; });
@@ -817,13 +818,13 @@
     API.updState().then(function (u) { renderUpd(u); });
     API.onTele(function (r) { S.tele[r.i] = { t: r.t, d: r.d }; renderOverviewSoon(); try { var lv = document.querySelector('[data-lv="' + r.i + '"]'); if (lv) { var tx = lvText(r.i); if (lv.textContent !== tx) lv.textContent = tx; } } catch (e) {} });
     setInterval(function () { if (S.tab === 'ov') renderOverview(); }, 15000);
-    // 15/12: thanh gio 2 boss (Boss The Gioi + Boss Hoang Kim), moi boss 30 phut/lan.
+    // 15/12: thanh gio Boss The Gioi + Lua Trai (Boss HK tinh rieng tung acc, khong hien chung).
     // Lay gio tu game qua cac acc dang chay; chua co thi uoc theo moc phut quen thuoc (TG :29/:59, HK :19/:49).
     function p2(n) { return (n < 10 ? '0' : '') + n; }
     function cdTxt(ms) { var d = Math.max(0, Math.round(ms / 1000)), h = Math.floor(d / 3600), m = Math.floor(d % 3600 / 60), s = d % 60; return (h > 0 ? h + ':' : '') + p2(m) + ':' + p2(s); }
     function hhmm(t) { var v = new Date(t + 7 * 3600000); return p2(v.getUTCHours()) + ':' + p2(v.getUTCMinutes()); }
     function nextByMin(min0, sec0) { var now = Date.now(), d = new Date(now); d.setUTCSeconds(sec0 || 0, 0); d.setUTCMinutes(min0); var t = d.getTime(); while (t <= now) t += 30 * 60e3; while (t - 30 * 60e3 > now) t -= 30 * 60e3; return t; }
-    // 15/12: lich he thong - Boss TG phut 29/59 (toi da 20 phut), Boss HK phut 19/49 (25 phut), Lua Trai 00,03..21 gio (30 phut).
+    // 15/12: lich he thong - Boss TG phut 00/30 (toi da 20 phut), Lua Trai 00,03..21 gio (30 phut).
     // Chi tin du lieu cua tab bao moi nhat (trong 60 giay), con lai tinh theo lich.
     function sinceSpawn(min0, sec0) { var n = nextByMin(min0, sec0); return Date.now() - (n - 30 * 60e3); }
     function bossInfo() {
@@ -832,13 +833,13 @@
         var tl = S.tele[i], x = tl && tl.d && tl.d.x; if (!x || x.uyThac || now - tl.t > 60e3) return;
         if (tl.t > bt) { bt = tl.t; best = x; }
       });
-      var tgOn = !!(best && best.tgOn) && sinceSpawn(29, 10) < 21 * 60e3;
-      var tgNext = (best && best.tgNext > now) ? best.tgNext : nextByMin(29, 10);
-      var hkOn = !!(best && best.gbNext === 0) && sinceSpawn(19, 0) < 26 * 60e3;
-      var hkNext = (best && best.gbNext > now && best.gbNext - now <= 31 * 60e3) ? best.gbNext : nextByMin(19, 0);
+      // 15/12 (0.9.37): Boss TG ra dung phut 00/30 theo gio game (ban truoc :29:10 bi nhanh ~50 giay).
+      // Boss HK tinh rieng tung acc nen khong hien o thanh chung nua.
+      var tgOn = !!(best && best.tgOn) && sinceSpawn(0, 0) < 21 * 60e3;
+      var tgNext = (best && best.tgNext > now && best.tgNext - now <= 31 * 60e3) ? best.tgNext : nextByMin(0, 0);
       var lt = nextLuaTrai(), ltOn = lt === 0, ltNext, ltEnd = 0;
       if (ltOn) { var d = new Date(now + 7 * 3600e3); d.setUTCMinutes(30, 0, 0); ltEnd = d.getTime() - 7 * 3600e3; ltNext = ltEnd; } else ltNext = now + lt;
-      return { tgOn: tgOn, tgNext: tgNext, hkOn: hkOn, hkNext: hkNext, ltOn: ltOn, ltNext: ltNext, ltEnd: ltEnd };
+      return { tgOn: tgOn, tgNext: tgNext, ltOn: ltOn, ltNext: ltNext, ltEnd: ltEnd };
     }
     function bossPill(ic, ten, on, nx, endT) {
       var left = nx - Date.now(), soon = !on && left <= 5 * 60e3;
@@ -856,9 +857,9 @@
         var tip = 'CPU, GPU: cả app (chia ' + PF.cores + ' nhân) · RAM: cả máy ' + sysP + '%, app dùng ' + (ram / 1024).toFixed(1) + ' GB · app đã chạy ' + (PF.upMin >= 60 ? Math.floor(PF.upMin / 60) + ' giờ ' : '') + (PF.upMin % 60) + ' phút';
         sys = '<span class="sys' + (cpuP >= 80 || sysP >= 90 ? ' hot' : '') + '" title="' + tip + '">CPU ' + cpuP + '% · RAM ' + sysP + '% · GPU ' + gpuP + '%</span>';
       }
-      var html = bossPill('🌍', 'Boss Thế Giới', bi.tgOn, bi.tgNext) + bossPill('🐲', 'Boss Hoàng Kim', bi.hkOn, bi.hkNext) + bossPill('🔥', 'Lửa Trại', bi.ltOn, bi.ltNext, bi.ltEnd) + sys;
+      var html = bossPill('🌍', 'Boss Thế Giới', bi.tgOn, bi.tgNext) + bossPill('🔥', 'Lửa Trại', bi.ltOn, bi.ltNext, bi.ltEnd) + sys;
       if (b.dataset.h !== html) { b.dataset.h = html; b.innerHTML = html; }
-      b.classList.toggle('soon', bi.tgOn || bi.hkOn || bi.ltOn || bi.tgNext - Date.now() <= 300e3 || bi.hkNext - Date.now() <= 300e3);
+      b.classList.toggle('soon', bi.tgOn || bi.ltOn || bi.tgNext - Date.now() <= 300e3);
     }
     renderBoss(); setInterval(renderBoss, 1000);
     API.onState(function (d) {

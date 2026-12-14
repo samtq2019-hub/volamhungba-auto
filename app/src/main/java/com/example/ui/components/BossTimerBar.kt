@@ -1,7 +1,9 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,17 +21,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.webview.GameTabManager
 import kotlinx.coroutines.delay
 import java.util.Calendar
 import java.util.TimeZone
 
-// 15/12: thanh gio Boss The Gioi / Boss Hoang Kim (giong thanh boss ban PC)
+// 15/12: thanh gio Boss The Gioi + Lua Trai (giong thanh boss ban PC). Boss HK tinh rieng tung acc nen khong hien o day.
 private const val HALF_HOUR = 30 * 60_000L
 
 private fun nextByMin(now: Long, min0: Int, sec0: Int = 0): Long {
@@ -66,19 +72,16 @@ fun BossTimerBar(tabManager: GameTabManager, modifier: Modifier = Modifier) {
         }
     }
 
-    // 15/12: lich he thong - Boss TG phut 29/59 (toi da 20 phut), Boss HK phut 19/49 (25 phut),
-    // Lua Trai 00,03..21 gio VN (30 phut). Chi tin tab bao moi nhat trong 60 giay.
+    // 15/12 (0.9.37): Boss TG ra phut 00/30 theo gio game (toi da 20 phut), Lua Trai 00,03..21 gio VN (30 phut).
+    // Chi tin tab bao moi nhat trong 60 giay.
     var best: GameTabManager.BossTele? = null
     for (b in tele.values) {
         if (b.uyThac || now - b.at > 60_000L) continue
         if (best == null || b.at > best.at) best = b
     }
-    val tgSince = now - (nextByMin(now, 29, 10) - HALF_HOUR)
-    val hkSince = now - (nextByMin(now, 19, 0) - HALF_HOUR)
+    val tgSince = now - (nextByMin(now, 0, 0) - HALF_HOUR)
     val tgOn = best?.tgOn == true && tgSince < 21 * 60_000L
-    val tgNext = best?.tgNext?.takeIf { it > now } ?: nextByMin(now, 29, 10)
-    val hkOn = best?.gbNext == 0L && hkSince < 26 * 60_000L
-    val hkNext = best?.gbNext?.takeIf { it > now && it - now <= 31 * 60_000L } ?: nextByMin(now, 19, 0)
+    val tgNext = best?.tgNext?.takeIf { it > now && it - now <= 31 * 60_000L } ?: nextByMin(now, 0, 0)
     val vn = Calendar.getInstance(TimeZone.getTimeZone("Asia/Ho_Chi_Minh"))
     vn.timeInMillis = now
     val vh = vn.get(Calendar.HOUR_OF_DAY)
@@ -93,17 +96,34 @@ fun BossTimerBar(tabManager: GameTabManager, modifier: Modifier = Modifier) {
         modifier = modifier.fillMaxWidth(),
         color = Color(0xFF0E1020)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(26.dp)
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BossPill("🌍 TG", tgOn, tgNext, now, Modifier.weight(1f))
-            BossPill("🐲 HK", hkOn, hkNext, now, Modifier.weight(1f))
-            BossPill("🔥 Lửa", ltOn, ltT, now, Modifier.weight(1f), showLeftWhenOn = true)
+        // 15/12 (0.9.37): nen hinh mau 1 (kiem khach duoi trang) phia sau thanh gio
+        Box(modifier = Modifier.fillMaxWidth().height(28.dp)) {
+            Image(
+                painter = painterResource(R.drawable.hb_banner),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.matchParentSize()
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xCC0C0D1C), Color(0x8C0C0D1C), Color(0x400C0D1C))
+                        )
+                    )
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(28.dp)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                BossPill("🌍 Boss TG", tgOn, tgNext, now, Modifier.weight(1f))
+                BossPill("🔥 Lửa Trại", ltOn, ltT, now, Modifier.weight(1f), showLeftWhenOn = true)
+            }
         }
     }
 }
@@ -120,7 +140,7 @@ private fun BossPill(title: String, on: Boolean, next: Long, now: Long, modifier
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(11.dp),
-        color = Color(0xFF1A1C30),
+        color = Color(0xD91A1C30),
         border = BorderStroke(1.dp, accent.copy(alpha = 0.7f))
     ) {
         Row(

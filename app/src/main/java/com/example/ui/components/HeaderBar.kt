@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -96,12 +97,20 @@ fun HeaderBar(
         color = Color(0xFF0B0C19),
         border = BorderStroke(1.dp, JxGoldPrimary.copy(alpha = 0.42f))
     ) {
+      // 15/12 (0.9.37): nen hinh mau 1 (kiem khach duoi trang) phia sau thanh tieu de
+      Box(modifier = Modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(R.drawable.hb_banner),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
         Row(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color(0xFF171933), Color(0xFF0B0B18))
+                    Brush.horizontalGradient(
+                        colors = listOf(Color(0xE6101226), Color(0x99101226), Color(0x66101226))
                     )
                 )
                 .jxGlassReflection(0.8f)
@@ -190,6 +199,7 @@ fun HeaderBar(
                 }
             }
         }
+      }
     }
 }
 

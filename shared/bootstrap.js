@@ -769,7 +769,9 @@
   }
 
   // ---------- báo trạng thái cho app Android (watchdog đọc postMessage vlm:'st') ----------
-  var PHAI = { shaolin: 'Thiếu Lâm', tianwang: 'Thiên Vương', tangmen: 'Đường Môn', wudu: 'Ngũ Độc', emei: 'Nga My', cuiyan: 'Thúy Yên', gaibang: 'Cái Bang', tianren: 'Thiên Nhẫn', wudang: 'Võ Đang', kunlun: 'Côn Lôn' };
+  // 15/12 (0.9.37): đủ 15 phái theo tên trong Wiki game (bản trước thiếu 5 phái nên hiện mã như xiaoyao, quanzhen)
+  var PHAI = { shaolin: 'Thiếu Lâm phái', tianwang: 'Thiên Vương Bang', tangmen: 'Đường Môn', wudu: 'Ngũ Độc Giáo', emei: 'Nga My phái', cuiyan: 'Thúy Yên môn', gaibang: 'Cái Bang', tianren: 'Thiên Nhẫn Giáo', wudang: 'Võ Đang phái', kunlun: 'Côn Lôn phái',
+    huashan: 'Hoa Sơn phái', xiaoyao: 'Tiêu Dao phái', yangmen: 'Dương Môn', quanzhen: 'Toàn Chân Giáo', wuhun: 'Vũ Hồn Đường', wuhuntang: 'Vũ Hồn Đường' };
   // Tên phái: lấy đúng chữ game hiện (màn chọn nhân vật "Môn phái", hoặc dòng đầu trang trong game), nhớ theo tên nhân vật
   var PHAI_RE = /^[A-Za-zÀ-ỹĐđ ]{3,24} (phái|Phái|Giáo|Môn|Đường|Bang|Cung|Cốc|Trang|Viện|Tông|Phủ|Sơn)$/;
   function phaiMem() { try { return JSON.parse(localStorage.getItem('vlhb_phai') || '{}') || {}; } catch (e) { return {}; } }
@@ -797,7 +799,12 @@
     var s = S(), ten = s && s.name;
     var ph = (ten && phaiMem()[ten]) || '';
     if (!ph) { ph = phaiHead(); if (ph) phaiSave(ten, ph); }
-    return ph || PHAI[f] || f || '';
+    // 15/12 (0.9.37): ưu tiên bảng mã phái của auto (chắc chắn đúng) rồi mới tới chữ đọc trên màn hình
+    var k = String(f || '').toLowerCase().replace(/[^a-z]/g, '');
+    if (PHAI[k]) return PHAI[k];
+    if (ph) return ph;
+    var raw = String(f || '').trim();
+    return /^[A-Za-z_ -]+$/.test(raw) ? raw.charAt(0).toUpperCase() + raw.slice(1) : raw;
   }
   function vanTxt(g0) { return Math.floor((+g0 || 0) / 1e4).toLocaleString('vi-VN') + ' vạn'; }
   function knbTxt(k) { return ((+k || 0) | 0).toLocaleString('vi-VN') + ' KNB'; }
