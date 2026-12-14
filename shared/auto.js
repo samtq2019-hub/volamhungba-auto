@@ -357,13 +357,18 @@
   // Tắt "Xoay chiêu" của Trợ Thủ (#tRot, S.rot) nếu bật tatXoayChieu
   // game coi Xoay chiêu BẬT khi S.rot !== false (mặc định chưa đặt = bật). Ưu tiên bấm nút "Xoay chiêu" cạnh ô Tự đánh (#rotBtn = toggleRot), không có nút thì bỏ tích #tRot trong Trợ Thủ
   async function rotSync() {
-    var s = S(); if (!s || cfg.tatXoayChieu === false || s.rot === false) return;
+    var s = S(); if (!s || cfg.tatXoayChieu === false) return;
+    function btnOn() { var x = $('#rotBtn'); return !!(x && /(^|\s)on(\s|$)/.test(x.className)); }
+    function isOn() { return S().rot !== false || btnOn(); }      // game: S.rot chưa đặt = BẬT; nút #rotBtn có class "on" khi bật
+    if (!isOn()) return;
     if (Date.now() - (A.rotT || 0) < 20e3) return; A.rotT = Date.now();
-    var b = $('#rotBtn'), how = '';
-    if (b && vis(b)) { b.click(); await sl(300); how = 'nút Xoay chiêu cạnh ô Tự đánh'; }
-    if (S().rot !== false) { await ttSet('#tRot', false); how = 'ô Xoay chiêu trong Trợ Thủ'; }
-    log(S().rot === false ? '[Trợ Thủ] Tắt "Xoay chiêu" (' + how + ')' : '[Trợ Thủ] Chưa tắt được "Xoay chiêu" – thử lại sau 20 giây');
+    var b = $('#rotBtn'), n = 0, how = '';
+    for (var k = 0; k < 3 && isOn() && b && vis(b); k++) { b.click(); n++; await sl(400); b = $('#rotBtn'); }   // có máy phải bấm 2 lần mới tắt → bấm tới khi tắt (tối đa 3)
+    if (n) how = 'bấm nút Xoay chiêu cạnh ô Tự đánh ' + n + ' lần';
+    if (S().rot !== false) { await ttSet('#tRot', false); how += (how ? ' + ' : '') + 'bỏ tích trong Trợ Thủ'; }
+    log(!isOn() ? '[Trợ Thủ] Tắt "Xoay chiêu" (' + how + ')' : '[Trợ Thủ] Chưa tắt được "Xoay chiêu" (S.rot=' + S().rot + ', nút ' + (btnOn() ? 'đang bật' : 'đang tắt') + ') – thử lại sau 20 giây');
   }
+
   // ---------- Cộng điểm theo bảng của bạn (bấm nút + của game) ----------
   var TN_K = ['str', 'dex', 'vit', 'eng'], TN_N = { str: 'Sức mạnh', dex: 'Thân pháp', vit: 'Sinh khí', eng: 'Nội công' };
   function skBangKey() { var s = S(); return 'vlhb_skBang_' + (s ? s.name : ''); }
