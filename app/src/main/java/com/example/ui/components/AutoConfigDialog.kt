@@ -336,9 +336,12 @@ fun AutoConfigDialog(
                         AutoNumberRow("Đánh Boss HK tối đa (0 = không giới hạn)", hkMaxText, "phút", 25, "hb_hkMax") { hkMaxText = it }
                     }
                     HbSection("Theo giờ – ưu tiên cao nhất") {
-                        AutoCheckRow("🌍 Boss Thế Giới (ưu tiên 1) – mỗi 30 phút (phút 00 và 30), ở tối đa 20 phút; đang Boss HK / Lửa Trại cũng đi, xong quay lại", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
-                        AutoCheckRow("👑 Boss Hoàng Kim (ưu tiên 2) – 4 tướng luân phiên mỗi 30 phút, mỗi tướng 25 phút, giờ tính riêng từng acc; tự dịch chuyển tới đánh", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
-                        AutoCheckRow("🔥 Lửa Trại (ưu tiên 3) – 00, 03 … 21 giờ, kéo dài 30 phút, ở Quảng Trường Ba Lăng Huyện", draft.luaTrai, "hb_luaTrai") { draft = draft.copy(luaTrai = it) }
+                        AutoCheckRow("🌍 Boss Thế Giới – mỗi 30 phút (phút 00 và 30), ở tối đa 20 phút", draft.bossTg, "hb_bossTg") { draft = draft.copy(bossTg = it) }
+                        AutoCheckRow("👑 Boss Hoàng Kim – 4 tướng luân phiên mỗi 30 phút, mỗi tướng 25 phút, giờ tính riêng từng acc; tự dịch chuyển tới đánh", draft.bossHk, "hb_bossHk") { draft = draft.copy(bossHk = it) }
+                        AutoCheckRow("🔥 Lửa Trại – 00, 03 … 21 giờ, kéo dài 30 phút, ở Quảng Trường Ba Lăng Huyện", draft.luaTrai, "hb_luaTrai") { draft = draft.copy(luaTrai = it) }
+                        AutoCheckRow("⚔ Tống Kim (cấp 100+) – 00, 02 … 22 giờ, 3 phút chuẩn bị + 15 phút khai chiến, 5 lượt/ngày; đi trước boss, ở tới hết trận", draft.tongKim, "hb_tongKim") { draft = draft.copy(tongKim = it) }
+                        Text("Thứ tự ưu tiên khi trùng giờ (ô 1 đi trước; chọn món đang ở ô khác thì 2 ô đổi chỗ; Tống Kim luôn đi trước cả 3):", color = Color(0xFFE6C67A), fontSize = 10.sp, modifier = Modifier.padding(top = 4.dp))
+                        HbPrioRow(draft.uuTien) { draft = draft.copy(uuTien = it) }
                         Text("Tới giờ: Phó bản, CS nhanh, Leo Tháp, Nhiệm Vụ bỏ ngay (không mất lượt), về Luyện Công rồi đi. Sát Thủ, Boss tuần, Tông Sư đã trừ lượt nên đánh nốt rồi mới đi.", color = Color(0xFF94A3B8), fontSize = 9.sp)
                     }
                     HbSection("📜 Dã Tẩu – bỏ nhiệm vụ nộp nhiều tiền vạn") {
@@ -1188,6 +1191,39 @@ private fun parseClamped(text: String, max: Int): Int {
 
 
 private val HB_ZONES = listOf("Dược Vương Cốc (1–10)", "Hoa Sơn (10–20)", "Kiếm Các Tây Bắc (20–30)", "Thục Cương sơn (30–40)", "Thanh Thành sơn (40–50)", "Thiên Tâm động (50–60)", "Hoành Sơn Phái (60–70)", "Lâm Du Quan (70–80)", "Chân núi Trường Bạch (80–90)", "Sa Mạc 1 (90–100)", "Sa Mạc 2 (100–110)", "Tiến Cúc động (110–120)", "Khoả Lang động (120–130)", "Sa Mạc 3 (130–140)", "Trường Bạch sơn Nam (140–150)", "Trường Bạch sơn Bắc (150–160)", "Phong Lăng độ (160–170)", "Mạc Cao Quật (170–180)", "Băng Hà động (180–190)", "Dương Trung động (190–200)", "Map Train Cấp 200 (200–250)", "Map Train Cấp 300 (250–300)")
+
+private val HB_PRIO = listOf("tg" to "🌍 Boss TG", "hk" to "👑 Boss HK", "lt" to "🔥 Lửa Trại")
+
+/** 3 ô Ưu tiên 1-2-3, mỗi ô chọn 1 trong Boss TG / Boss HK / Lửa Trại; chọn món đang ở ô khác thì 2 ô đổi chỗ (không trùng). */
+@Composable
+private fun HbPrioRow(value: String, onChange: (String) -> Unit) {
+    val arr = com.example.webview.normUuTien(value).split(",")
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        arr.forEachIndexed { i, cur ->
+            var open by remember(value) { mutableStateOf(false) }
+            Box(modifier = Modifier.weight(1f)) {
+                Text(
+                    "${i + 1}. ${HB_PRIO.first { it.first == cur }.second} ▾",
+                    color = Color(0xFF6EE7B7), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clip(RoundedCornerShape(4.dp)).border(1.dp, Color(0xFF334155), RoundedCornerShape(4.dp))
+                        .clickable { open = true }.padding(horizontal = 6.dp, vertical = 6.dp).testTag("hb_uuTien_$i")
+                )
+                DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(Color(0xF00B0C19))) {
+                    HB_PRIO.forEach { (k, n) ->
+                        val j = arr.indexOf(k)
+                        DropdownMenuItem(
+                            text = { Text(if (j == i) "✓ $n" else "$n (đổi chỗ với ô ${j + 1})", color = if (j == i) Color(0xFF6EE7B7) else Color.White, fontSize = 11.sp) },
+                            onClick = {
+                                open = false
+                                if (j != i) { val a = arr.toMutableList(); a[j] = a[i]; a[i] = k; onChange(a.joinToString(",")) }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun HbSection(title: String, content: @Composable () -> Unit) {

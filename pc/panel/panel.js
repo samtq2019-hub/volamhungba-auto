@@ -129,7 +129,7 @@
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
   var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, dtVangTu: 0, dtLdtMoi: false, satThu: false, satThuCap: 90, satThuNgay: 3, satThuGiu: 0, ldtSo: 0, knbGiu: 0,
-    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, thapReset: false, thapResetMax: 50, thapResetTang: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, tuDangNhapLai: true, tatXoayChieu: true, pkAuto: false, pkBoQua: 'Age', pkChiYeu: true, csNhanh: false, csNhanhLv: 80, csNhanhPb: 'hsl', csNhanhSauDt: true, csNhanhSau: 'dt', pbGiuLuot: true, tuCongDiem: true, tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0, skTheoBang: false };
+    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, tongKim: false, uuTien: 'tg,hk,lt', autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, thapReset: false, thapResetMax: 50, thapResetTang: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, tuDangNhapLai: true, tatXoayChieu: true, pkAuto: false, pkBoQua: 'Age', pkChiYeu: true, csNhanh: false, csNhanhLv: 80, csNhanhPb: 'hsl', csNhanhSauDt: true, csNhanhSau: 'dt', pbGiuLuot: true, tuCongDiem: true, tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0, skTheoBang: false };
   var ZONES_VN = ['Dược Vương Cốc (1–10)', 'Hoa Sơn (10–20)', 'Kiếm Các Tây Bắc (20–30)', 'Thục Cương sơn (30–40)', 'Thanh Thành sơn (40–50)', 'Thiên Tâm động (50–60)', 'Hoành Sơn Phái (60–70)', 'Lâm Du Quan (70–80)', 'Chân núi Trường Bạch (80–90)', 'Sa Mạc 1 (90–100)', 'Sa Mạc 2 (100–110)', 'Tiến Cúc động (110–120)', 'Khoả Lang động (120–130)', 'Sa Mạc 3 (130–140)', 'Trường Bạch sơn Nam (140–150)', 'Trường Bạch sơn Bắc (150–160)', 'Phong Lăng độ (160–170)', 'Mạc Cao Quật (170–180)', 'Băng Hà động (180–190)', 'Dương Trung động (190–200)', 'Map Train Cấp 200 (200–250)', 'Map Train Cấp 300 (250–300)'];
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -185,6 +185,22 @@
     s.value = gv(cfg, key, 'text');
     s.onchange = function () { curCfg()[key] = s.value; save(); renderSettings(); };
     f.appendChild(s); return f;
+  }
+  // (0.9.39) 3 ô ưu tiên 1-2-3, mỗi ô chọn 1 trong Boss TG / Boss HK / Lửa Trại, không trùng: chọn món đang ở ô khác thì 2 ô đổi chỗ
+  var PRIO_OPT = [['tg', '🌍 Boss Thế Giới'], ['hk', '👑 Boss Hoàng Kim'], ['lt', '🔥 Lửa Trại']];
+  function prioArr(v) { var out = []; String(v || 'tg,hk,lt').split(',').forEach(function (k) { k = k.trim(); if (/^(tg|hk|lt)$/.test(k) && out.indexOf(k) < 0) out.push(k); }); ['tg', 'hk', 'lt'].forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); }); return out; }
+  function mkPrio() {
+    var arr = prioArr(gv(curCfg(), 'uuTien', 'text'));
+    var w = el('div', 'grid');
+    arr.forEach(function (cur, i) {
+      var f = el('div', 'fld'); f.appendChild(el('label', '', 'Ưu tiên ' + (i + 1)));
+      var s = el('select');
+      PRIO_OPT.forEach(function (o) { var j = arr.indexOf(o[0]); var op = el('option', '', esc(o[1] + (j !== i ? ' (đổi chỗ với ô ' + (j + 1) + ')' : ''))); op.value = o[0]; s.appendChild(op); });
+      s.value = cur;
+      s.onchange = function () { var a = prioArr(gv(curCfg(), 'uuTien', 'text')), j = a.indexOf(s.value); a[j] = a[i]; a[i] = s.value; curCfg().uuTien = a.join(','); save('Đã đổi thứ tự ưu tiên'); renderSettings(); };
+      f.appendChild(s); w.appendChild(f);
+    });
+    return w;
   }
   function card(title) { var c = el('div', 'card'); c.appendChild(el('h3', '', esc(title))); return c; }
 
@@ -352,9 +368,12 @@
     p.appendChild(c);
 
     c = card('Hoạt động theo giờ (ưu tiên cao nhất: bỏ ngay việc không mất lượt, về Luyện Công rồi đi)');
-    c.appendChild(grid([mkCheck('🌍 Boss Thế Giới (ưu tiên 1)', 'bossTg', 'Theo lịch hệ thống: mỗi 30 phút (phút 00 và 30), ở tối đa 20 phút, top 10 sát thương có quà. Đang đánh Boss Hoàng Kim / Lửa Trại cũng bỏ để đi, xong quay lại'),
-      mkCheck('👑 Boss Hoàng Kim (ưu tiên 2)', 'bossHk', 'Theo lịch hệ thống: 4 tướng luân phiên mỗi 30 phút, mỗi tướng ở 25 phút, giờ tính riêng từng acc nên không hiện ở thanh giờ chung. Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh; đang Lửa Trại thì đánh xong quay lại'),
-      mkCheck('🔥 Lửa Trại (ưu tiên 3)', 'luaTrai', 'Theo lịch hệ thống: 00, 03, 06 … 21 giờ, kéo dài 30 phút. Đứng ở Quảng Trường Ba Lăng Huyện nhận kinh nghiệm, hết giờ thì về việc khác')]));
+    c.appendChild(grid([mkCheck('🌍 Boss Thế Giới', 'bossTg', 'Theo lịch hệ thống: mỗi 30 phút (phút 00 và 30), ở tối đa 20 phút, top 10 sát thương có quà'),
+      mkCheck('👑 Boss Hoàng Kim', 'bossHk', 'Theo lịch hệ thống: 4 tướng luân phiên mỗi 30 phút, mỗi tướng ở 25 phút, giờ tính riêng từng acc nên không hiện ở thanh giờ chung. Boss xuất hiện: chuyển Luyện Công + dịch chuyển tới đánh'),
+      mkCheck('🔥 Lửa Trại', 'luaTrai', 'Theo lịch hệ thống: 00, 03, 06 … 21 giờ, kéo dài 30 phút. Đứng ở Quảng Trường Ba Lăng Huyện nhận kinh nghiệm, hết giờ thì về việc khác'),
+      mkCheck('⚔ Tống Kim (cấp 100+)', 'tongKim', 'Theo lịch hệ thống: 00, 02, 04 … 22 giờ, 3 phút chuẩn bị + 15 phút khai chiến, 5 lượt/ngày. Chỉ vào được lúc mở trận nên đi trước boss / Lửa Trại, ở tới hết trận (phút 18) rồi mới đi boss. Nút vào trận còn khóa (chưa đủ cấp) thì bỏ qua')]));
+    c.appendChild(el('div', 'hint', '<b>Thứ tự ưu tiên khi trùng giờ</b> (ô 1 đi trước; đang làm việc thấp hơn mà việc cao hơn tới giờ thì bỏ đi trước, xong quay lại). Chọn món đang ở ô khác thì 2 ô đổi chỗ. Tống Kim luôn đi trước cả 3.'));
+    c.appendChild(mkPrio());
     c.appendChild(el('div', 'hint', 'Tới giờ: Phó bản, CS nhanh, Leo Tháp, Nhiệm Vụ bỏ ngay (không mất lượt). Sát Thủ, Boss tuần, Tông Sư đã trừ lượt nên đánh nốt (1–3 phút) rồi mới đi.'));
     p.appendChild(c);
 
@@ -551,6 +570,7 @@
     if (!x) return '';
     if (x.dead) return badge('bad', '💀 Đã chết');
     if (x.luaTrai) return badge('ok', '🔥 Lửa Trại');
+    if (x.tongKim) return badge('ok', '⚔ Tống Kim');
     if (x.kicked) return badge('bad', '⛔ Bị ngắt kết nối' + (x.kickWhy ? ': ' + String(x.kickWhy).slice(0, 60) : '') + ' – xem nhật ký');
     if (x.uyThac) return badge('ok', '🌙 Đang Ủy Thác');
     if (x.bossHk) return badge('ok', '👑 Đánh Boss Hoàng Kim');

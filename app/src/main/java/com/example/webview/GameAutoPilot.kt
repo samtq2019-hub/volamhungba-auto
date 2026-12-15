@@ -187,6 +187,8 @@ data class AutoConfig(
     val bossHk: Boolean = true,
     val luaTrai: Boolean = true,
     val bossTg: Boolean = true,
+    val tongKim: Boolean = false,
+    val uuTien: String = "tg,hk,lt",      // thứ tự ưu tiên khi trùng giờ: tg Boss Thế Giới, hk Boss Hoàng Kim, lt Lửa Trại
     val autoCs: Boolean = false,
     val pauseSec: Int = 90
 ) {
@@ -301,6 +303,8 @@ data class AutoConfig(
         o.put("bossHk", bossHk)
         o.put("luaTrai", luaTrai)
         o.put("bossTg", bossTg)
+        o.put("tongKim", tongKim)
+        o.put("uuTien", normUuTien(uuTien))
         o.put("autoCs", autoCs)
         o.put("pauseSec", pauseSec.coerceIn(0, 600))
 
@@ -730,6 +734,8 @@ data class AutoConfig(
                 bossHk = o.optBoolean("bossHk", DEF.bossHk),
                 luaTrai = o.optBoolean("luaTrai", DEF.luaTrai),
                 bossTg = o.optBoolean("bossTg", DEF.bossTg),
+                tongKim = o.optBoolean("tongKim", DEF.tongKim),
+                uuTien = normUuTien(o.optString("uuTien", DEF.uuTien)),
                 autoCs = o.optBoolean("autoCs", DEF.autoCs),
                 pauseSec = o.optInt("pauseSec", DEF.pauseSec).coerceIn(0, 600)
             )
@@ -1294,3 +1300,11 @@ class GameAutoPilot(
                 })();
             """.trimIndent()
         }
+
+/** Thứ tự ưu tiên Boss TG / Boss HK / Lửa Trại: đủ 3 mục, không trùng (mục thiếu thêm vào cuối theo thứ tự mặc định). */
+fun normUuTien(v: String?): String {
+    val out = mutableListOf<String>()
+    (v ?: "").split(",").map { it.trim() }.forEach { if ((it == "tg" || it == "hk" || it == "lt") && it !in out) out.add(it) }
+    listOf("tg", "hk", "lt").forEach { if (it !in out) out.add(it) }
+    return out.joinToString(",")
+}
