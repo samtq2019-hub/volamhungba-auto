@@ -323,7 +323,7 @@ fun AutoConfigDialog(
                         AutoCheckRow("🗼 Reset Tháp về tầng 1 trước khi leo (1 lần/ngày, leo lại nhận lại thưởng tầng boss)", draft.thapReset, "hb_thapReset") { draft = draft.copy(thapReset = it) }
                         if (draft.thapReset) AutoNumberRow("Leo tới tầng này thì Reset (0 = Reset ngay trước khi leo)", thapResetTangText, "tầng", 25000, "hb_thapResetTang") { thapResetTangText = it }
                         if (draft.thapReset) AutoNumberRow("Chỉ Reset khi phí không quá (tới tầng 500: 50 vạn; 501–999: 100; 1000–1999: 150; từ 2000: 200)", thapResetMaxText, "vạn", 200, "hb_thapResetMax") { thapResetMaxText = it }
-                        AutoCheckRow("🧲 Chống kẹt: đứng im 15 giây / 15 giây không có quái gần (bản đồ nhỏ không có chấm đỏ) / 2 phút không hạ quái → bật lại Tự đánh / đổi bãi rồi quay lại / tải lại trang", draft.chongKet, "hb_chongKet") { draft = draft.copy(chongKet = it) }
+                        AutoCheckRow("🧲 Chống kẹt: Luyện Công / Nhiệm Vụ đứng im 15–20 giây, bản đồ không có quái → về Ba Lăng rồi quay lại bãi / chế độ cũ, vẫn kẹt thì tải lại trang; auto treo quá 2 phút thì tự chạy lại", draft.chongKet, "hb_chongKet") { draft = draft.copy(chongKet = it) }
                         AutoCheckRow("🐎 Tắt Tự lên ngựa khi đánh Boss (đỡ lên/xuống ngựa liên tục, trễ chiêu)", draft.bossNoRide, "hb_bossNoRide") { draft = draft.copy(bossNoRide = it) }
                         AutoCheckRow("⏱ Tự bỏ Boss HK khi đánh không kịp hạ trước khi boss biến mất (25 phút)", draft.hkBo, "hb_hkBo") { draft = draft.copy(hkBo = it) }
                         AutoCheckRow("🔁 Tự đăng nhập lại khi bị ngắt kết nối (chờ 1 phút)", draft.tuDangNhapLai, "hb_tuDangNhapLai") { draft = draft.copy(tuDangNhapLai = it) }
@@ -396,9 +396,15 @@ fun AutoConfigDialog(
                     }
                     HbSection("Chuyển Sinh & khác") {
                         AutoCheckRow("⚡ CS nhanh: sau Chuyển Sinh vào Phó bản cao nhất, tới ải kế cuối (6/7, 7/8) thì ra (chưa vượt = không mất lượt), vào lại tới cấp bên dưới rồi về chế độ chính", draft.csNhanh, "hb_csNhanh") { draft = draft.copy(csNhanh = it) }
-                        AutoCheckRow("📜 CS nhanh xong → chạy Dã Tẩu tới khi đủ cấp CS", draft.csNhanhSauDt, "hb_csNhanhSauDt") { draft = draft.copy(csNhanhSauDt = it) }
+                        Text("📜 CS nhanh xong (đủ cấp dừng) → chạy tới khi đủ cấp CS:", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            listOf("dt" to "1. Dã Tẩu", "thap" to "2. Leo Tháp", "main" to "Chế độ chính").forEach { (k, lb) ->
+                                CraftChip(text = lb, selected = draft.csNhanhSau == k, tag = "hb_csNhanhSau_$k") { draft = draft.copy(csNhanhSau = k, csNhanhSauDt = k == "dt") }
+                            }
+                        }
+                        if (draft.csNhanhSau == "thap") Text("🗼 Chỉ leo tháp, gục là vào lại, không chạy Nhiệm Vụ. Giờ Boss / Lửa Trại vẫn đi rồi quay lại tháp.", color = Color(0xFF94A3B8), fontSize = 10.sp)
                         AutoCheckRow("🗓 Giữ lượt Phó bản cho CS nhanh, đi PB hằng ngày sát 24 giờ (tự tính giờ cho kịp)", draft.pbGiuLuot, "hb_pbGiuLuot") { draft = draft.copy(pbGiuLuot = it) }
-                        AutoNumberRow("CS nhanh (Phó bản) tới cấp – rồi Dã Tẩu tới khi đủ cấp CS (0 = cấp CS − 10)", csnLvText, "cấp", 300, "hb_csNhanhLv") { csnLvText = it }
+                        AutoNumberRow("CS nhanh (Phó bản) tới cấp – rồi Dã Tẩu / Leo Tháp tới khi đủ cấp CS (0 = cấp CS − 10)", csnLvText, "cấp", 300, "hb_csNhanhLv") { csnLvText = it }
                         Text("➕ Cộng điểm: auto dùng ô \"Tự cộng điểm tiềm năng và võ công\" của game, nhánh tiềm năng \"Tự nhận diện\". Auto không tự cộng điểm nữa.", color = Color(0xFF94A3B8), fontSize = 10.sp)
                         AutoCheckRow("Tự Chuyển Sinh khi đủ cấp (CS1–10: 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300)", draft.autoCs, "hb_autoCs") { draft = draft.copy(autoCs = it) }
                         AutoNumberRow("Tạm dừng khi bạn tự bấm trong game", pauseSecText, "giây", 600, "hb_pauseSec") { pauseSecText = it }

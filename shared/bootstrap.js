@@ -38,7 +38,8 @@
     hkBo: true,                             // Boss HK đánh không kịp hạ trước khi boss biến mất (25 phút) → bỏ, về luyện công
     csNhanh: false,                         // CS nhanh: sau Chuyển Sinh (cấp thấp) vào Phó bản cao nhất, đánh tới ải kế cuối thì ra (chưa vượt = không mất lượt), vào lại – tới cấp csNhanhLv thì về chế độ chính
     csNhanhLv: 80,                          // CS nhanh (Phó bản) tới cấp này rồi chạy Dã Tẩu tới khi đủ cấp CS (mọi mốc CS); 0 = cấp cần CS − 10
-    csNhanhSauDt: true,                     // CS nhanh xong (đủ cấp dừng) → chế độ Nhiệm Vụ (Dã Tẩu, nhiều kinh nghiệm) tới khi đủ cấp CS
+    csNhanhSauDt: true,                     // (cũ) CS nhanh xong → Dã Tẩu; thay bằng csNhanhSau, chỉ dùng khi chưa có csNhanhSau
+    csNhanhSau: 'dt',                       // CS nhanh xong (đủ cấp dừng) → tới khi đủ cấp CS chạy: 'dt' Dã Tẩu (chế độ Nhiệm Vụ) | 'thap' chỉ Leo Tháp (gục là vào lại, xen kẽ boss) | 'main' chế độ chính
     pbGiuLuot: true,                        // đang dùng CS nhanh: giữ lượt Phó bản trong ngày (vượt hết lượt là nút PB khóa, CS nhanh không vào được) – tới gần 24 giờ mới đi cho kịp trước khi qua ngày
     csNhanhPb: 'hsl',                       // PB dùng cho CS nhanh (mặc định cao nhất Hoa Sơn 190 – nhiều kinh nghiệm nhất); thua 5 lần/10 phút mới tạm xuống 1 bậc
     tuCongDiem: true,                       // bật "Tự cộng điểm tiềm năng và võ công" (Trợ Thủ của game)
@@ -100,7 +101,7 @@
     var sw = $('#modeSw'); if (!sw) return false;
     sw.click(); await sl(500);
     var b = $('#mswMenu [data-msw="' + m + '"]'); if (!b) { sw.click(); return false; }
-    b.click(); await sl(1500); A.lastSetMode = m;
+    b.click(); await sl(1500); A.lastSetMode = m; A.inTower = m === 'tower' && S().mode === 'tower';   // inTower: auto vừa vào tháp được (sau đó ra khỏi tháp mà auto không đổi = bị gục)
     log('[Chế độ] ' + from + ' → ' + m + (why ? ' (' + why + ')' : ''));
     return S().mode === m;
   }
@@ -166,8 +167,10 @@
     var s = S(), h = cfg.thapTu | 0, TL = g('TOWER_LV') || 10;
     return h > 0 && vn().getUTCHours() >= h && !done('thap') && s && (s.lvl | 0) >= TL;
   }
-  function csnDtPhase() { var s = S(); return !!(cfg.csNhanh && cfg.csNhanhSauDt !== false && s && rebOf(s) > 0 && (s.lvl | 0) >= csnLv() && (s.lvl | 0) < csReqLv(rebOf(s))); }
-  function mainMode() { return csnDtPhase() ? 'quest' : cfg.main; }   // sau CS nhanh, còn chờ đủ cấp CS → Dã Tẩu (chế độ Nhiệm Vụ)
+  function csnSau() { var v = cfg.csNhanhSau; return v === 'dt' || v === 'thap' || v === 'main' ? v : (cfg.csNhanhSauDt === false ? 'main' : 'dt'); }
+  function csnSauPhase() { var s = S(); return cfg.csNhanh && s && rebOf(s) > 0 && (s.lvl | 0) >= csnLv() && (s.lvl | 0) < csReqLv(rebOf(s)) ? csnSau() : ''; }   // sau CS nhanh, còn chờ đủ cấp CS
+  function csnDtPhase() { return csnSauPhase() === 'dt'; }
+  function mainMode() { var p = csnSauPhase(); return p === 'dt' ? 'quest' : p === 'thap' ? 'tower' : cfg.main; }   // sau CS nhanh: Dã Tẩu (chế độ Nhiệm Vụ) hoặc chỉ Leo Tháp tới khi đủ cấp CS
   async function dtTogSync() {                // giai đoạn Dã Tẩu sau CS nhanh: bật "Dã Tẩu tự trả / nhận" + "Tự dùng Lệnh Bài Dã Tẩu khi hết lượt" (1 lệnh = +20 nhiệm vụ)
     if (!csnDtPhase()) return;
     var s = S(), key = rebOf(s) + ':' + vnDay(); if (A.dtTogKey === key || Date.now() - (A.dtTogT || 0) < 60e3) return; A.dtTogT = Date.now();
@@ -205,7 +208,8 @@
     if (thapWant()) { A.thapRun = true; await thapReset(); return setMode('tower', 'tới giờ Leo Tháp'); }
     var mm = mainMode();
     if (mm === 'farm') return goFarm(why);
-    if (mm !== cfg.main && A.mmLog !== mm) { A.mmLog = mm; log('[CS nhanh] Đủ cấp dừng → chạy Nhiệm Vụ / Dã Tẩu tới khi đủ cấp Chuyển Sinh'); }
+    if (mm !== cfg.main && A.mmLog !== mm) { A.mmLog = mm; log(mm === 'tower' ? '[CS nhanh] Đủ cấp dừng → chỉ Leo Tháp (gục là vào lại, giờ boss vẫn đi) tới khi đủ cấp Chuyển Sinh' : '[CS nhanh] Đủ cấp dừng → chạy Nhiệm Vụ / Dã Tẩu tới khi đủ cấp Chuyển Sinh'); }
+    if (mm === 'tower') A.csnThapT = Date.now();
     return setMode(mm, why);
   }
   // Phó bản hằng ngày khi đang CS nhanh: để dành lượt, đi muộn cho kịp xong trước 24 giờ (qua ngày game làm mới lượt)
@@ -626,13 +630,36 @@
   function satCount() { try { return parseInt(localStorage.getItem(satKey()) || '0', 10) || 0; } catch (e) { return 0; } }
   function satInc() { try { localStorage.setItem(satKey(), String(satCount() + 1)); } catch (e) {} }
   function satBtns(re) { return Array.prototype.filter.call(document.querySelectorAll('button'), function (x) { return vis(x) && re.test(txt(x)); }); }
+  // (15/12) giao diện PC rộng ("deskland"): nút ở thanh dưới chỉ có hình, không có chữ → tìm theo title / aria-label / data-*,
+  // không thấy thì rê chuột thử từng nút hình và đọc chữ nổi lên (rê chuột không bấm gì)
+  function btnLbl(x) {
+    var t = txt(x); if (t) return t;
+    var v = x.getAttribute('title') || x.getAttribute('aria-label'); if (v && v.trim()) return v.trim();
+    for (var i = 0; i < x.attributes.length; i++) { var a = x.attributes[i]; if (/^data-/.test(a.name) && a.value && /\s|[^\x00-\x7f]/.test(a.value)) return a.value.trim(); }
+    return '';
+  }
+  function tipNow(re) { return Array.prototype.filter.call(document.querySelectorAll('div,span'), function (e) { return e.tagName !== 'BUTTON' && !e.closest('button') && !e.children.length && re.test(txt(e)) && vis(e); }).length; }
+  function hov(x, on) { ['pointer' + (on ? 'over' : 'out'), 'mouse' + (on ? 'over' : 'out'), 'mouse' + (on ? 'enter' : 'leave')].forEach(function (n) { try { x.dispatchEvent(new MouseEvent(n, { bubbles: n.indexOf('enter') < 0 && n.indexOf('leave') < 0, view: window })); } catch (e) {} }); }
+  async function navBtn(re) {
+    var all = Array.prototype.filter.call(document.querySelectorAll('button'), vis), i, b;
+    for (i = 0; i < all.length; i++) if (re.test(btnLbl(all[i]))) return all[i];
+    if (A.navCache && A.navCache.re === String(re) && document.contains(A.navCache.b) && vis(A.navCache.b)) return A.navCache.b;
+    var base = tipNow(re);                                           // chữ giống vậy đang hiện sẵn ở chỗ khác → so số lượng trước / sau khi rê
+    var icons = all.filter(function (x) { return !btnLbl(x); }).slice(0, 40);
+    for (i = 0; i < icons.length; i++) {
+      b = icons[i]; hov(b, true); await sl(120);
+      var hit = tipNow(re) > base; hov(b, false);
+      if (hit) { A.navCache = { re: String(re), b: b }; await sl(80); return b; }
+    }
+    return null;
+  }
   function satVal(label) {                                  // ô "Lệnh Bài Sát Thủ" / "Đã hạ" / "Trốn thoát": số nằm ở ô kế bên
     var e = Array.prototype.find.call(document.querySelectorAll('div,span,td,dt,b'), function (x) { return !x.children.length && txt(x) === label && vis(x); });
     var v = e && e.nextElementSibling ? txt(e.nextElementSibling) : ''; var m = v.match(/\d+/); return m ? parseInt(m[0], 10) : -1;
   }
   async function satOpen() {
     var t = satBtns(/^Sát Thủ$/)[0];
-    if (!t) { var nv = satBtns(/^Nhiệm vụ$/)[0]; if (!nv) return false; nv.click(); await sl(700); t = satBtns(/^Sát Thủ$/)[0]; }
+    if (!t) { var nv = await navBtn(/^Nhiệm vụ(\s|\(|$)/); if (!nv) return false; nv.click(); await sl(700); t = satBtns(/^Sát Thủ$/)[0]; }
     if (!t) return false; t.click(); await sl(600);
     return satVal('Lệnh Bài Sát Thủ') >= 0;
   }
@@ -651,8 +678,11 @@
       else {
         var sm = S(); if (sm && sm.mode !== 'farm' && !(await setMode('farm', 'gọi Sát Thủ ở bãi luyện công'))) { log('[Sát Thủ] Chưa đổi được sang Luyện công – thử lại sau 1 phút'); return false; }
         if (!(await satOpen())) return false;
-        var cap = satCap(), b = satBtns(new RegExp('^Cấp ' + cap + '$')).filter(function (x) { return !x.disabled; })[0];
-        if (!b) { log('[Sát Thủ] Không thấy nút "Cấp ' + cap + '" (hoặc đang khóa)'); return false; }
+        var cap0 = satCap(), cap = cap0, b = null;            // (15/12) cấp đặt còn khóa (nhân vật chưa đủ cấp) → lấy cấp cao nhất đang mở
+        for (; cap >= 20 && !b; cap -= 10) b = satBtns(new RegExp('^Cấp ' + cap + '$')).filter(function (x) { return !x.disabled; })[0];
+        cap += 10;
+        if (!b) { A.satNextT = now + 10 * 60e3; log('[Sát Thủ] Nút "Cấp ' + cap0 + '" và các cấp thấp hơn đều đang khóa – 10 phút sau xem lại'); return false; }
+        if (cap !== cap0 && A.satLowLog !== cap) { A.satLowLog = cap; log('[Sát Thủ] "Cấp ' + cap0 + '" còn khóa (nhân vật chưa đủ cấp) → gọi "Cấp ' + cap + '"'); }
         A.satHa0 = satVal('Đã hạ'); A.satTron0 = satVal('Trốn thoát'); A.satCapNow = cap;
         b.click(); await sl(1200);
         went = satBusy() || satVal('Lệnh Bài Sát Thủ') === tok - 1;
@@ -1004,7 +1034,15 @@
   // ---------- vòng chính ----------
   async function tick() {
     try { postSt(); } catch (e) {}
-    if (A.busy) return; A.busy = true;
+    if (A.busy) {
+      // (0.9.38) chống treo: 1 bước của auto chờ mãi không xong thì cả auto đứng im, nhật ký không ghi gì → quá 2 phút thì chạy lại
+      var hw = Date.now() - (A.busyT || 0);
+      if (hw < 120e3) return;
+      var hn = Date.now(); A.hangs = (A.hangs || []).filter(function (t) { return hn - t < 30 * 60e3; }); A.hangs.push(hn);
+      log('[Chống kẹt] Auto bị treo ' + Math.round(hw / 1000) + ' giây ở bước "' + (A.status || '?') + '" → chạy lại' + (A.hangs.length >= 2 ? ' (lần ' + A.hangs.length + ' trong 30 phút)' : ''));
+      if (A.hangs.length >= 2 && stuckReload('Auto bị treo ' + A.hangs.length + ' lần trong 30 phút')) return;
+    }
+    A.busy = true; A.busyT = Date.now(); var gen = A.gen = (A.gen | 0) + 1;
     var ui0 = uiSnap();   // cửa sổ / bảng đang mở trước nhịp này: auto mở thêm gì thì cuối nhịp đóng lại
     try {
       if (vis($('#vliKickOverlay')) || (g('NET') || {}).kicked) {
@@ -1065,6 +1103,7 @@
       try { await rotSync(); } catch (eX) {}
       try { await ptsSpend(); } catch (eQ) {}
       try { await dtTogSync(); } catch (eD) {}
+      if (await stuckAny(S() || s, now, inDg, ltOn)) return;   // (0.9.38) đứng im + bản đồ không có quái (Luyện Công / Nhiệm Vụ)
       if (A.act) {
         if (A.act === 'bossHk') {
           if (tgNew()) { A.act = ''; A.hkKey = ''; log('[Boss HK] Boss Thế Giới xuất hiện → đi Boss Thế Giới trước (ưu tiên cao nhất), xong quay lại'); }
@@ -1206,10 +1245,24 @@
       }
       // 7) Leo Tháp theo giờ (Luyện công tới giờ thapTu rồi Leo Tháp tới khi gục)
       if (A.thapRun && s.mode !== 'tower' && A.lastSetMode === 'tower' && !inDg) {
-        A.thapRun = false; setDone('thap'); log('[Tháp] Đã gục ở Tháp (kỷ lục tầng ' + ((s.rw && s.rw.stat && s.rw.stat.towerBest) | 0) + ') → về luyện công');
-        await goFarm('xong Leo Tháp'); return;
+        A.thapRun = false; setDone('thap');
+        if (csnSauPhase() !== 'thap') { log('[Tháp] Đã gục ở Tháp (kỷ lục tầng ' + ((s.rw && s.rw.stat && s.rw.stat.towerBest) | 0) + ') → về luyện công'); await goFarm('xong Leo Tháp'); return; }
       }
       if (thapWant() && s.mode !== 'tower') { A.thapRun = true; log('[Tháp] Tới ' + (cfg.thapTu | 0) + 'h → Leo Tháp'); await thapReset(); await setMode('tower', 'tới giờ Leo Tháp'); return; }
+      // 7b) Sau CS nhanh chọn Leo Tháp: chỉ leo tháp tới khi đủ cấp CS, không chạy Nhiệm Vụ. Gục (game tự về Luyện Công) là vào lại tháp;
+      //     giờ Boss / Lửa Trại vẫn đi (xử lý ở trên), xong quay lại tháp
+      if (csnSauPhase() === 'thap' && !inDg && !ltOn && s.mode !== 'tower') {
+        if (A.inTower && A.lastSetMode === 'tower') {   // auto đã vào được tháp mà giờ không còn ở tháp → bị gục
+          A.inTower = false; A.csnThapGuc = (A.csnThapGuc | 0) + 1;
+          log('[CS nhanh → Tháp] Gục ở tháp (lần ' + A.csnThapGuc + ', kỷ lục tầng ' + ((s.rw && s.rw.stat && s.rw.stat.towerBest) | 0) + ') → vào lại tháp');
+        }
+        if (now - (A.csnThapT || 0) >= 8e3) {
+          A.csnThapT = now;
+          if (await setMode('tower', 'CS nhanh xong → Leo Tháp')) A.csnThapFail = 0;
+          else if ((A.csnThapFail = (A.csnThapFail | 0) + 1) >= 3) { A.csnThapFail = 0; A.csnThapT = now + 52e3; log('[CS nhanh → Tháp] 3 lần chưa vào được tháp → 1 phút sau thử lại'); }
+        }
+        return;
+      }
       // 8) chế độ chính (đặt lúc mới bật auto; sau đó để game tự chuyển, vd Nhiệm Vụ xong thì về Luyện Công)
       if (!A.lastMainSet) { A.lastMainSet = now; await goMain('chế độ chính'); return; }
       // 9) đang Luyện Công mà đứng ở thành (sau Lửa Trại…) / sai bãi → về bãi
@@ -1226,7 +1279,7 @@
     } catch (e) { log('[Auto] Lỗi: ' + (e && e.message || e)); }
     finally {
       try { if (!userBusy()) await uiRestore(ui0); } catch (eU) {}   // người chơi đang thao tác thì không đụng
-      A.busy = false;
+      if (A.gen === gen) A.busy = false;   // nhịp cũ bị treo rồi chạy tiếp muộn thì không gỡ cờ của nhịp mới
     }
   }
 
@@ -1379,12 +1432,7 @@
     log('[Chống kẹt] ' + why + ' (' + Math.round(idle / 1000) + ' giây không hạ quái · quái gần ' + near + ' · đi tới được ' + reach + '/' + en.length + ')');
     if (s.ctrl !== 'auto' && typeof g('setCtrl') === 'function') { g('setCtrl')('auto'); log('[Chống kẹt] Nhân vật đang điều khiển tay → bật lại Tự đánh'); return true; }
     if (A.stStep <= 2) return await stuckHop(why);
-    var last = 0; try { last = +sessionStorage.getItem('vlhb_stuckReload') || 0; } catch (e) {}
-    if (now - last > 30 * 60e3) {
-      try { sessionStorage.setItem('vlhb_stuckReload', String(now)); } catch (e) {}
-      log('[Chống kẹt] Đổi bãi 2 lần vẫn đứng (game có thể bị đơ / lag) → tải lại trang'); alertU('Chống kẹt', 'Nhân vật đứng yên lâu ở bãi, auto đã tải lại trang game.');
-      setTimeout(function () { try { location.reload(); } catch (e) {} }, 1500); return true;
-    }
+    if (stuckReload('Đổi bãi 2 lần vẫn đứng yên (game có thể bị đơ / lag)')) return true;
     return await stuckHop(why);
   }
   async function stuckHop(why) {   // đổi sang bãi khác 2 lần (lần 1 có thể còn lag, chưa hết kẹt) rồi về bãi cũ
@@ -1399,6 +1447,63 @@
       await sl(3000);
     }
     var H = g('H'); A.stT = Date.now(); A.stX = H && H.x; A.stY = H && H.y;
+    return true;
+  }
+
+  // (0.9.38, theo user 15/12) Luyện Công hoặc Nhiệm Vụ mà nhân vật đứng im, bản đồ không có quái nào:
+  // lần 1: (Nhiệm Vụ thì đổi sang Luyện Công trước) về Quảng Trường Ba Lăng bằng nút của bảng Lửa Trại → quay lại bãi cũ / chế độ cũ
+  // lần 2 trong 10 phút: tải lại trang (tối đa 1 lần / 20 phút), không thì về Ba Lăng lần nữa
+  var MODE_TEN = { farm: 'Luyện Công', quest: 'Nhiệm Vụ', dg: 'Phó Bản', tower: 'Leo Tháp' };
+  function stuckReload(why) {
+    var now = Date.now(), last = 0; try { last = +sessionStorage.getItem('vlhb_stuckReload') || 0; } catch (e) {}
+    if (now - last < 20 * 60e3) return false;
+    try { sessionStorage.setItem('vlhb_stuckReload', String(now)); } catch (e) {}
+    log('[Chống kẹt] ' + why + ' → tải lại trang game'); alertU('Chống kẹt', why + ', auto đã tải lại trang game.');
+    setTimeout(function () { try { location.reload(); } catch (e) {} }, 1500);
+    return true;
+  }
+  async function stuckAny(s, now, inDg, ltOn) {
+    var R = g('R'), H = g('H'), k = (s && s.totalKills) | 0;
+    var watch = !!(cfg.chongKet && s && R && H && !inDg && !ltOn && !A.act && (s.mode === 'farm' || s.mode === 'quest') &&
+      !R.town && !R.dg && !R.tower && !R.tower2 && !(R.deadT > 0) && !userBusy());
+    var en = watch ? (R.enemies || []).filter(function (e) { return e && e.hp > 0; }).length : 0;
+    var moved = watch && A.saT ? Math.hypot((H.x || 0) - (A.saX || 0), (H.y || 0) - (A.saY || 0)) : 0;
+    if (!watch || en > 0 || k !== A.saK || !A.saT || A.saMode !== s.mode || moved >= 40) {
+      A.saK = k; A.saT = now; A.saX = H && H.x; A.saY = H && H.y; A.saMode = s && s.mode; return false;
+    }
+    var idle = now - A.saT;
+    if (idle < (s.mode === 'quest' ? 20e3 : 15e3)) return false;
+    if (now - (A.saFixT || 0) > 10 * 60e3) A.saStep = 0;
+    A.saStep = (A.saStep | 0) + 1; A.saFixT = now;
+    var m0 = s.mode, z0 = zoneNow();
+    var why = 'Đứng im ' + Math.round(idle / 1000) + ' giây, bản đồ không có quái nào (' + MODE_TEN[m0] + (z0 >= 0 ? ' · ' + zoneName(z0) : '') + ')';
+    log('[Chống kẹt] ' + why + ' – lần ' + A.saStep + ' trong 10 phút');
+    if (A.saStep >= 2 && stuckReload('Về Ba Lăng rồi quay lại vẫn đứng im')) return true;
+    if (A.saStep >= 3) alertU('Chống kẹt', 'Nhân vật vẫn đứng im sau khi về Ba Lăng và tải lại trang, auto thử lại lần nữa.');
+    await stuckBaLang(m0, z0);
+    var H2 = g('H'); A.saT = Date.now(); A.saX = H2 && H2.x; A.saY = H2 && H2.y; A.saK = ((S() || {}).totalKills) | 0; A.saMode = (S() || {}).mode;
+    return true;
+  }
+  async function stuckBaLang(m0, z0) {
+    if (m0 !== 'farm') await setMode('farm', 'chống kẹt: đổi chế độ trước khi về Ba Lăng');
+    var ok = false;
+    if (await openAct('Lửa Trại')) { var lb = $('#bLuaTraiGo'); if (lb && vis(lb) && !lb.disabled) { lb.click(); await sl(1500); ok = true; } }
+    await closeModal();
+    if (ok) {
+      await sl(3000);
+      var Rt = g('R');
+      log('[Chống kẹt] ' + (Rt && Rt.town ? 'Đã về Quảng Trường Ba Lăng' : 'Đã bấm về Ba Lăng (chưa thấy đứng ở thành)') + ' → quay lại ' + (m0 === 'farm' ? 'bãi ' + zoneName(z0) : 'chế độ ' + MODE_TEN[m0]));
+    } else log('[Chống kẹt] Không bấm được nút "Tới Quảng Trường" trong bảng Lửa Trại → ' + (m0 === 'farm' ? 'đổi bãi rồi quay lại' : 'đổi chế độ rồi quay lại'));
+    if (m0 === 'farm') {
+      if (!ok) { if (await stuckHop('không có quái')) return true; }
+      if (z0 >= 0 && await pickZone(z0, true)) log('[Chống kẹt] Đã quay lại bãi ' + zoneName(z0));
+      else await goFarm('chống kẹt: quay lại bãi');
+      A.farmT = Date.now();
+    } else {
+      if (!ok) { await goFarm('chống kẹt: đổi chế độ'); await sl(3000); }
+      if (await setMode(m0, 'chống kẹt: quay lại chế độ cũ')) log('[Chống kẹt] Đã quay lại chế độ ' + MODE_TEN[m0]);
+      else log('[Chống kẹt] Chưa đổi lại được chế độ ' + MODE_TEN[m0] + ', nhịp sau thử tiếp');
+    }
     return true;
   }
 

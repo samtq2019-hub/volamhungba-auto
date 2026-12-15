@@ -158,6 +158,7 @@ data class AutoConfig(
     val hkMaxPhut: Int = 0,
     val csNhanh: Boolean = false,
     val csNhanhSauDt: Boolean = true,
+    val csNhanhSau: String = "dt",          // CS nhanh xong → dt: Dã Tẩu | thap: chỉ Leo Tháp | main: chế độ chính
     val pbGiuLuot: Boolean = true,
     val csNhanhLv: Int = 80,
     val tuCongDiem: Boolean = true,
@@ -228,6 +229,7 @@ data class AutoConfig(
         o.put("hkMaxPhut", hkMaxPhut.coerceIn(0, 25))
         o.put("csNhanh", csNhanh)
         o.put("csNhanhSauDt", csNhanhSauDt)
+        o.put("csNhanhSau", if (csNhanhSau == "thap" || csNhanhSau == "main") csNhanhSau else "dt")
         o.put("pbGiuLuot", pbGiuLuot)
         o.put("csNhanhLv", csNhanhLv.coerceIn(0, 300))
         o.put("tuCongDiem", tuCongDiem)
@@ -699,6 +701,7 @@ data class AutoConfig(
                 hkMaxPhut = o.optInt("hkMaxPhut", DEF.hkMaxPhut).coerceIn(0, 25),
                 csNhanh = o.optBoolean("csNhanh", DEF.csNhanh),
                 csNhanhSauDt = o.optBoolean("csNhanhSauDt", DEF.csNhanhSauDt),
+                csNhanhSau = o.optString("csNhanhSau", if (o.optBoolean("csNhanhSauDt", DEF.csNhanhSauDt)) "dt" else "main").let { if (it == "thap" || it == "main") it else "dt" },
                 pbGiuLuot = o.optBoolean("pbGiuLuot", DEF.pbGiuLuot),
                 csNhanhLv = o.optInt("csNhanhLv", DEF.csNhanhLv).coerceIn(0, 300),
                 tuCongDiem = o.optBoolean("tuCongDiem", DEF.tuCongDiem),
