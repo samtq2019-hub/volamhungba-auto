@@ -397,16 +397,18 @@ fun AutoConfigDialog(
                             AutoTextRow("Tên chủ tổ đội (chỉ đồng ý lời mời từ người này)", draft.partyLeader, "VD: Age Lạc Lối", "hb_partyLeader") { draft = draft.copy(partyLeader = it) }
                         }
                     }
-                    HbSection("🤝 Giao dịch – chuyển tiền") {
-                        AutoCheckRow("Tự nhận tiền khi có người mời giao dịch (chỉ tự Khóa + Xác nhận khi bên mình không đặt gì, không mất gì; 3 phút bên kia chưa khóa thì hủy)", draft.gdNhan, "hb_gdNhan") { draft = draft.copy(gdNhan = it) }
-                        AutoTextRow("Tên nhân vật nhận", draft.gdTen, "VD: Age Ông Ngoại", "hb_gdTen") { draft = draft.copy(gdTen = it) }
-                        AutoTextRow("Ngân lượng (vạn)", if (draft.gdVang > 0) draft.gdVang.toString() else "", "0", "hb_gdVang") { v -> draft = draft.copy(gdVang = v.filter { it.isDigit() }.take(7).toIntOrNull() ?: 0) }
-                        AutoTextRow("KNB", if (draft.gdKnb > 0) draft.gdKnb.toString() else "", "0", "hb_gdKnb") { v -> draft = draft.copy(gdKnb = v.filter { it.isDigit() }.take(9).toIntOrNull() ?: 0) }
+                    HbSection("💰 Gom tiền về acc chính") {
+                        AutoTextRow("Tên nhân vật ACC CHÍNH (nhận tiền) – điền giống nhau ở mọi tab", draft.gdAccChinh, "VD: Age Ông Ngoại (trống = tắt)", "hb_gdAccChinh") { draft = draft.copy(gdAccChinh = it) }
+                        AutoTextRow("Chỉ ở acc chính: tên các acc clone được nhận (cách nhau dấu phẩy)", draft.gdTuAcc, "VD: Age Clone 1, Age Clone 2", "hb_gdTuAcc") { draft = draft.copy(gdTuAcc = it) }
+                        AutoTextRow("Acc clone giữ lại (vạn lượng)", if (draft.gdGiu > 0) draft.gdGiu.toString() else "", "0", "hb_gdGiu") { v -> draft = draft.copy(gdGiu = v.filter { it.isDigit() }.take(7).toIntOrNull() ?: 0) }
+                        AutoCheckRow("Gửi cả KNB (mặc định chỉ gửi ngân lượng)", draft.gdGuiKnb, "hb_gdGuiKnb") { draft = draft.copy(gdGuiKnb = it) }
+                        AutoCheckRow("Acc clone tự gửi khi ngân lượng đủ ngưỡng (tối đa 30 phút / lần)", draft.gdTuGui, "hb_gdTuGui") { draft = draft.copy(gdTuGui = it) }
+                        AutoTextRow("Ngưỡng tự gửi (vạn)", draft.gdNguong.toString(), "100", "hb_gdNguong") { v -> draft = draft.copy(gdNguong = v.filter { it.isDigit() }.take(7).toIntOrNull() ?: 100) }
                         var gdArmed by remember(tabIndex) { mutableStateOf(false) }
-                        CraftChip(text = if (gdArmed) "✅ Đã đặt lệnh – bấm Lưu để chuyển" else "💸 Chuyển ngay", selected = gdArmed, tag = "hb_gdGo") {
-                            if (draft.gdTen.isNotBlank() && (draft.gdVang > 0 || draft.gdKnb > 0)) { draft = draft.copy(gdId = System.currentTimeMillis()); gdArmed = true }
+                        CraftChip(text = if (gdArmed) "✅ Đã đặt lệnh – bấm Lưu để gom" else "💸 Gom tiền về acc chính ngay", selected = gdArmed, tag = "hb_gdGo") {
+                            if (draft.gdAccChinh.isNotBlank()) { draft = draft.copy(gdId = System.currentTimeMillis()); gdArmed = true }
                         }
-                        Text("Auto mời người nhận theo tên → đặt tiền → Khóa → chờ bên kia khóa → Xác nhận. Người nhận phải online và chấp nhận (acc nhận bật \"Tự nhận tiền\"). 90 giây không chấp nhận / 3 phút chưa xong thì tự hủy, tiền không mất.", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                        Text("Acc clone mời acc chính → đặt tiền → Khóa → chờ acc chính khóa → Xác nhận. Acc chính (tab có đúng tên acc chính, bật auto) tự nhận lần lượt, chỉ nhận vào, không nhận của người ngoài danh sách. Acc chính bận thì clone mời lại, 10 phút không được thì dừng; 3 phút chưa xong thì hủy, tiền không mất.", color = Color(0xFF94A3B8), fontSize = 10.sp)
                     }
                     HbSection("Chuyển Sinh & khác") {
                         AutoCheckRow("⚡ CS nhanh: sau Chuyển Sinh vào Phó bản cao nhất, tới ải kế cuối (6/7, 7/8) thì ra (chưa vượt = không mất lượt), vào lại tới cấp bên dưới rồi về chế độ chính", draft.csNhanh, "hb_csNhanh") { draft = draft.copy(csNhanh = it) }

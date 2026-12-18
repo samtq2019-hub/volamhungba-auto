@@ -412,6 +412,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         tabManager.getOrCreateWebView(tabIndex).reload()
     }
 
+    // (18/12) Tải lại tất cả tab đang chạy
+    fun reloadAllTabs() {
+        tabManager.reloadAllActiveTabs()
+    }
+
     fun stopSingleTab(tabIndex: Int) {
         tabManager.stopSingleTab(tabIndex)
     }

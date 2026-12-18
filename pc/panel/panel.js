@@ -259,7 +259,14 @@
     var bOpen = el('button', 'btn pri', run ? '🎮 Xem game' : '▶ Mở game'); bOpen.onclick = function () { API.openGame(S.sel).then(function () { showTab('game'); }); };
     var bRel = el('button', 'btn', '⟳ Tải lại'); bRel.onclick = function () { API.reloadGame(S.sel); };
     var bClose = el('button', 'btn bad', 'Đóng game'); bClose.onclick = function () { API.closeGame(S.sel); };
-    r.appendChild(bOpen); r.appendChild(bRel); r.appendChild(bClose);
+    // (18/12) Tải lại tất cả tab đang mở cùng lúc (cách nhau 2 giây cho máy chủ đỡ dồn), khỏi phải vào từng tab
+    var bRelAll = el('button', 'btn', '⟳ Tải lại tất cả tab'); bRelAll.onclick = function () {
+      var ds = []; S.config.accounts.forEach(function (x, k) { if (S.running[k]) ds.push(k); });
+      if (!ds.length) { toast('Chưa có tab game nào đang mở'); return; }
+      ds.forEach(function (k, j) { setTimeout(function () { API.reloadGame(k); }, j * 2000); });
+      toast('Đang tải lại ' + ds.length + ' tab…');
+    };
+    r.appendChild(bOpen); r.appendChild(bRel); r.appendChild(bRelAll); r.appendChild(bClose);
     if (S.config.accounts.length > 1) {
       var bDel = el('button', 'btn bad', '🗑 Xóa tài khoản này');
       bDel.onclick = function () {
@@ -424,20 +431,44 @@
     c.appendChild(el('div', 'hint', '➕ Cộng điểm: auto dùng ô "Tự cộng điểm tiềm năng và võ công" của game (Trợ Thủ), nhánh tiềm năng "Tự nhận diện". Auto không tự cộng điểm nữa.'));
     c.appendChild(grid([mkCheck('Tự Chuyển Sinh khi đủ cấp', 'autoCs', 'CS 1–10: cấp 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300')]));
     p.appendChild(c);
-    // (18/12) Giao dịch: chuyển ngân lượng / KNB qua Giao Dịch Trực Tiếp của game
-    c = card('🤝 Giao dịch – chuyển tiền');
-    c.appendChild(grid([mkCheck('Tự nhận tiền khi có người mời giao dịch', 'gdNhan', 'Chấp nhận lời mời của bất kỳ ai, chỉ tự Khóa + Xác nhận khi bên mình KHÔNG đặt gì (chỉ nhận vào, không mất gì). Bên kia 3 phút chưa khóa thì tự hủy')]));
-    var gw = el('div', 'grid'), gf = function (lb, type, ph) { var f = el('div', 'fld'); f.appendChild(el('label', '', esc(lb))); var i = el('input'); i.type = type; i.placeholder = ph || ''; if (type === 'number') i.min = '0'; f.appendChild(i); gw.appendChild(f); return i; };
-    var gTen = gf('Tên nhân vật nhận', 'text', 'VD: Age Ông Ngoại'), gVang = gf('Ngân lượng (vạn)', 'number', '0'), gKnb = gf('KNB', 'number', '0');
+    // (18/12) Gom tiền về acc chính: các acc clone tự giao dịch gửi ngân lượng (và KNB nếu chọn) về 1 acc chính – không giao dịch với người ngoài
+    c = card('💰 Gom tiền về acc chính (dùng chung cho tất cả acc)');
+    var GS = S.config.gdSet || (S.config.gdSet = { main: -1, giu: 0, knb: false, tu: false, nguong: 100 });
+    var tenOf = function (k) { var tl = S.tele && S.tele[k], x = tl && tl.d && tl.d.x; return (x && x.ten) || ''; };
+    var gw = el('div', 'grid');
+    var fMain = el('div', 'fld'); fMain.appendChild(el('label', '', 'Acc chính (nhận tiền)'));
+    var sMain = el('select'); var o0 = el('option', '', '— Tắt gom tiền —'); o0.value = '-1'; sMain.appendChild(o0);
+    S.config.accounts.forEach(function (x, k) { var op = el('option', '', esc((x.name || ('Acc ' + (k + 1))) + (tenOf(k) ? ' – ' + tenOf(k) : ' (chưa mở game)'))); op.value = String(k); sMain.appendChild(op); });
+    sMain.value = String(GS.main); fMain.appendChild(sMain); gw.appendChild(fMain);
+    var gNum = function (lb, key) { var f = el('div', 'fld'); f.appendChild(el('label', '', esc(lb))); var i = el('input'); i.type = 'number'; i.min = '0'; i.value = GS[key] || 0; i.onchange = function () { GS[key] = Math.max(0, +i.value || 0); gdApply(); }; f.appendChild(i); gw.appendChild(f); };
+    gNum('Acc clone giữ lại (vạn lượng)', 'giu'); gNum('Tự gửi khi ngân lượng ≥ (vạn)', 'nguong');
     c.appendChild(gw);
-    var gb = el('button', 'btn', '💸 Chuyển ngay'); gb.onclick = function () {
-      var ten = gTen.value.trim(), v = Math.max(0, +gVang.value || 0), k = Math.max(0, Math.floor(+gKnb.value || 0));
-      if (!ten || (!v && !k)) { toast('Nhập tên người nhận và số tiền'); return; }
-      if (!confirm('Chuyển ' + [v ? v + ' vạn lượng' : '', k ? k + ' KNB' : ''].filter(Boolean).join(' + ') + ' cho "' + ten + '"?')) return;
-      curCfg().gdLenh = { id: Date.now(), ten: ten, vang: v, knb: k }; save('Đã gửi lệnh chuyển – xem Nhật ký');
+    var gChk = function (lb, key, hint) { var w = el('label', 'chk'); var i = el('input'); i.type = 'checkbox'; i.checked = !!GS[key]; i.onchange = function () { GS[key] = i.checked; gdApply(); }; w.appendChild(i); w.appendChild(el('span', '', esc(lb) + (hint ? ' <span class="hint">' + esc(hint) + '</span>' : ''))); return w; };
+    c.appendChild(grid([gChk('Acc clone tự gửi khi đủ ngưỡng', 'tu', 'Tối đa 30 phút / lần'), gChk('Gửi cả KNB', 'knb', 'Mặc định chỉ gửi ngân lượng')]));
+    function gdApply(silent) {
+      var m = GS.main | 0, mainTen = m >= 0 ? tenOf(m) : '';
+      if (m >= 0 && !mainTen) { if (!silent) toast('Mở game acc chính trước để app biết tên nhân vật'); return false; }
+      var clones = [];
+      S.config.accounts.forEach(function (x, k) { if (k !== m && tenOf(k)) clones.push(tenOf(k)); });
+      S.config.accounts.forEach(function (x, k) {
+        var cf = x.cfg || (x.cfg = {});
+        cf.gdAccChinh = mainTen;
+        if (k === m) { cf.gdTuAcc = clones.join(', '); cf.gdTuGui = false; }
+        else { cf.gdGiu = GS.giu || 0; cf.gdGuiKnb = !!GS.knb; cf.gdTuGui = !!GS.tu && m >= 0; cf.gdNguong = GS.nguong || 100; }
+      });
+      save(silent ? '' : (m >= 0 ? 'Đã đặt acc chính: ' + mainTen : 'Đã tắt gom tiền')); return true;
+    }
+    sMain.onchange = function () { GS.main = parseInt(sMain.value, 10); gdApply(); renderSettings(); };
+    var gb = el('button', 'btn', '💸 Gom tiền về acc chính ngay'); gb.onclick = function () {
+      if ((GS.main | 0) < 0) { toast('Chọn acc chính trước'); return; }
+      if (!gdApply(true)) { toast('Mở game acc chính trước để app biết tên nhân vật'); return; }
+      if (!confirm('Các acc clone đang mở sẽ gửi ngân lượng' + (GS.knb ? ' + KNB' : '') + ' (giữ lại ' + (GS.giu || 0) + ' vạn) về "' + tenOf(GS.main) + '"?')) return;
+      var id = Date.now(), n = 0;
+      S.config.accounts.forEach(function (x, k) { if (k !== GS.main && S.running[k]) { (x.cfg || (x.cfg = {})).gdLenh = { id: id + k }; n++; } });
+      save('Đã ra lệnh gom tiền cho ' + n + ' acc clone – xem Nhật ký');
     };
     c.appendChild(gb);
-    c.appendChild(el('div', 'hint', 'Auto mời người nhận theo tên → đặt tiền → Khóa → chờ bên kia khóa → Xác nhận. Người nhận phải online và chấp nhận (bật ô "Tự nhận tiền" ở acc nhận để auto tự làm). 90 giây không chấp nhận / 3 phút chưa xong thì tự hủy, tiền không mất.'));
+    c.appendChild(el('div', 'hint', 'Acc clone mời acc chính → đặt tiền → Khóa → chờ acc chính khóa → Xác nhận. Acc chính tự nhận lần lượt từng clone, chỉ nhận vào (bên acc chính không đặt gì, không mất gì), không nhận lời mời của người ngoài. Acc chính bận thì clone mời lại, 10 phút không được thì dừng; 3 phút chưa xong thì hủy, tiền không mất.'));
     p.appendChild(c);
     p.scrollTop = keepScroll;
   }

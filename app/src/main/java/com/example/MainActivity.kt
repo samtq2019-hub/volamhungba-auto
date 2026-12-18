@@ -454,6 +454,7 @@ fun MainScreen(
                     viewModel.tabManager.openSingleTab(controlSheetTabIndex)
                 },
                 onReloadTab = { viewModel.reloadTab(controlSheetTabIndex) },
+                onReloadAllTabs = { viewModel.reloadAllTabs() },
                 onStopTab = { viewModel.stopSingleTab(controlSheetTabIndex) },
                 onChangeLayoutMode = { viewModel.setLayoutMode(it) },
                 onToggleFps = { viewModel.toggleFps() },

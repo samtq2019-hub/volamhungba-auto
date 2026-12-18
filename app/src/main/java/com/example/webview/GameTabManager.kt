@@ -693,6 +693,17 @@ class GameTabManager(
         mainHandler.postDelayed(retryRunnable, delayMs)
     }
 
+    // (18/12) Tải lại mọi tab đang chạy, cách nhau 2 giây cho máy chủ đỡ dồn
+    fun reloadAllActiveTabs() {
+        var j = 0
+        for (i in 0 until tabCount) {
+            if (!isTabActive[i]) continue
+            val wv = webViews.getOrNull(i) ?: continue
+            mainHandler.postDelayed({ try { if (isTabActive[i]) wv.reload() } catch (_: Exception) {} }, j * 2000L)
+            j++
+        }
+    }
+
     fun loginAll() {
         _isSystemRunning.value = true
         KeepAliveService.start(context)

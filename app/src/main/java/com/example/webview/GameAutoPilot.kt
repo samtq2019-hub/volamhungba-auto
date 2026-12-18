@@ -158,11 +158,13 @@ data class AutoConfig(
     val hkMaxPhut: Int = 0,
     val csNhanh: Boolean = false,
     val csNhanhSauDt: Boolean = true,
-    val gdNhan: Boolean = false,            // (18/12) Giao dịch: tự nhận tiền (chỉ chốt khi bên mình không đặt gì)
-    val gdTen: String = "",                 // (18/12) lệnh chuyển tiền: tên người nhận, vạn lượng, KNB; gdId > 0 = có lệnh (mỗi id chạy 1 lần)
-    val gdVang: Int = 0,
-    val gdKnb: Int = 0,
-    val gdId: Long = 0L,
+    val gdAccChinh: String = "",            // (18/12) Gom tiền về acc chính: tên nhân vật acc chính (acc có đúng tên này = nhận, acc khác = clone gửi)
+    val gdTuAcc: String = "",               // acc chính chỉ nhận của các tên này (cách nhau dấu phẩy)
+    val gdGiu: Int = 0,                     // clone giữ lại (vạn)
+    val gdGuiKnb: Boolean = false,
+    val gdTuGui: Boolean = false,
+    val gdNguong: Int = 100,
+    val gdId: Long = 0L,                    // > 0 = lệnh "Gom ngay" (mỗi id chạy 1 lần)
     val csNhanhKieu: String = "pb",         // (18/12) CS nhanh kiểu: pb Phó bản | thap Leo Tháp (acc khoẻ)
     val csNhanhSau: String = "dt",          // CS nhanh xong → dt: Dã Tẩu | thap: chỉ Leo Tháp | main: chế độ chính
     val pbGiuLuot: Boolean = true,
@@ -238,8 +240,13 @@ data class AutoConfig(
         o.put("csNhanh", csNhanh)
         o.put("csNhanhSauDt", csNhanhSauDt)
         o.put("csNhanhKieu", if (csNhanhKieu == "thap") "thap" else "pb")
-        o.put("gdNhan", gdNhan)
-        if (gdId > 0L && gdTen.isNotBlank()) o.put("gdLenh", JSONObject().put("id", gdId).put("ten", gdTen.trim()).put("vang", gdVang.coerceAtLeast(0)).put("knb", gdKnb.coerceAtLeast(0)))
+        o.put("gdAccChinh", gdAccChinh.trim())
+        o.put("gdTuAcc", gdTuAcc.trim())
+        o.put("gdGiu", gdGiu.coerceAtLeast(0))
+        o.put("gdGuiKnb", gdGuiKnb)
+        o.put("gdTuGui", gdTuGui)
+        o.put("gdNguong", gdNguong.coerceAtLeast(1))
+        if (gdId > 0L) o.put("gdLenh", JSONObject().put("id", gdId))
         o.put("csNhanhSau", if (csNhanhSau == "thap" || csNhanhSau == "main") csNhanhSau else "dt")
         o.put("pbGiuLuot", pbGiuLuot)
         o.put("csNhanhLv", csNhanhLv.coerceIn(0, 300))
@@ -715,10 +722,12 @@ data class AutoConfig(
                 csNhanh = o.optBoolean("csNhanh", DEF.csNhanh),
                 csNhanhSauDt = o.optBoolean("csNhanhSauDt", DEF.csNhanhSauDt),
                 csNhanhKieu = o.optString("csNhanhKieu", DEF.csNhanhKieu).let { if (it == "thap") "thap" else "pb" },
-                gdNhan = o.optBoolean("gdNhan", DEF.gdNhan),
-                gdTen = o.optJSONObject("gdLenh")?.optString("ten", "") ?: "",
-                gdVang = o.optJSONObject("gdLenh")?.optInt("vang", 0) ?: 0,
-                gdKnb = o.optJSONObject("gdLenh")?.optInt("knb", 0) ?: 0,
+                gdAccChinh = o.optString("gdAccChinh", "").trim(),
+                gdTuAcc = o.optString("gdTuAcc", "").trim(),
+                gdGiu = o.optInt("gdGiu", 0).coerceAtLeast(0),
+                gdGuiKnb = o.optBoolean("gdGuiKnb", false),
+                gdTuGui = o.optBoolean("gdTuGui", false),
+                gdNguong = o.optInt("gdNguong", 100).coerceAtLeast(1),
                 gdId = o.optJSONObject("gdLenh")?.optLong("id", 0L) ?: 0L,
                 csNhanhSau = o.optString("csNhanhSau", if (o.optBoolean("csNhanhSauDt", DEF.csNhanhSauDt)) "dt" else "main").let { if (it == "thap" || it == "main") it else "dt" },
                 pbGiuLuot = o.optBoolean("pbGiuLuot", DEF.pbGiuLuot),

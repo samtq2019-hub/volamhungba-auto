@@ -115,6 +115,7 @@ fun ControlSheet(
     networkData: NetworkDataInfo,
     onOpenTab: () -> Unit,
     onReloadTab: () -> Unit,
+    onReloadAllTabs: () -> Unit = {},
     onStopTab: () -> Unit,
     onChangeLayoutMode: (ViewLayoutMode) -> Unit,
     onToggleFps: () -> Unit,
@@ -520,6 +521,23 @@ fun ControlSheet(
                             }
                         )
                     }
+
+                    // (18/12) Tải lại tất cả tab đang chạy cùng lúc (cách nhau 2 giây), khỏi phải vào từng tab
+                    SheetButton(
+                        label = "⟳ Tải lại tất cả tab",
+                        fill = JxAzurePrimary,
+                        contentColor = JxIvoryText,
+                        borderColor = JxGoldLight,
+                        fontSize = 10.5.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(38.dp)
+                            .testTag("sheet_reload_all"),
+                        onClick = {
+                            onInteract()
+                            onReloadAllTabs()
+                        }
+                    )
 
                     Row(
                         modifier = Modifier

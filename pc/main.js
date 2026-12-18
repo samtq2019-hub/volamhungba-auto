@@ -802,6 +802,7 @@ ipcMain.handle('p:save', (e, c) => {
     for (let i = nAcc(); i < oldN; i++) closeGame(i);   // acc bi xoa -> dong cua so
     if (c.hide) config.hide = Object.assign(config.hide, c.hide);
     if (c.discord) config.discord = { on: !!c.discord.on, url: String(c.discord.url || '').trim() };
+    if (c.gdSet && typeof c.gdSet === 'object') config.gdSet = { main: c.gdSet.main | 0, giu: Math.max(0, +c.gdSet.giu || 0), knb: !!c.gdSet.knb, tu: !!c.gdSet.tu, nguong: Math.max(1, +c.gdSet.nguong || 100) };   // (18/12) gom tiền về acc chính
     if (Array.isArray(c.notiKinds)) config.notiKinds = c.notiKinds.filter((k) => ['quy', 'loi', 'cap', 'khac'].includes(k));
     saveConfig();
     for (let i = 0; i < nAcc(); i++) { if (i >= oldN || oldCfgJson[i] !== JSON.stringify(config.accounts[i].cfg || {})) pushCfg(i); }

@@ -41,8 +41,12 @@
     csNhanh: false,                         // CS nhanh: sau Chuyển Sinh (cấp thấp) vào Phó bản cao nhất, đánh tới ải kế cuối thì ra (chưa vượt = không mất lượt), vào lại – tới cấp csNhanhLv thì về chế độ chính
     csNhanhLv: 80,                          // CS nhanh (Phó bản) tới cấp này rồi chạy Dã Tẩu tới khi đủ cấp CS (mọi mốc CS); 0 = cấp cần CS − 10
     csNhanhSauDt: true,                     // (cũ) CS nhanh xong → Dã Tẩu; thay bằng csNhanhSau, chỉ dùng khi chưa có csNhanhSau
-    gdNhan: false,                          // (18/12) Giao dịch: tự nhận lời mời giao dịch của bất kỳ ai, chỉ chốt khi bên mình KHÔNG đặt gì (chỉ nhận tiền/đồ)
-    gdLenh: null,                           // (18/12) Lệnh chuyển tiền 1 lần từ bảng điều khiển: { id, ten, vang (vạn lượng), knb } – mỗi id làm đúng 1 lần
+    gdAccChinh: '',                         // (18/12) Gom tiền về acc chính: tên nhân vật ACC CHÍNH. Acc có đúng tên này = acc nhận; acc khác = acc clone (gửi)
+    gdTuAcc: '',                            // acc chính chỉ nhận lời mời của các tên này (cách nhau dấu phẩy; trống = nhận của bất kỳ ai, vẫn chỉ nhận vào)
+    gdGiu: 0,                               // acc clone: giữ lại bao nhiêu vạn lượng khi gửi
+    gdGuiKnb: false,                        // acc clone: gửi cả KNB (giữ lại 0)
+    gdTuGui: false, gdNguong: 100,          // acc clone: tự gửi khi ngân lượng ≥ ngưỡng (vạn), tối đa 30 phút / lần
+    gdLenh: null,                           // lệnh "Gom ngay" 1 lần: { id } – mỗi id làm đúng 1 lần
     csNhanhKieu: 'pb',                      // (18/12) CS nhanh kiểu: 'pb' Phó bản (acc CS thấp, như cũ) | 'thap' Leo Tháp ngay sau CS (acc khoẻ: 1–2 lượt tháp là qua mốc cấp)
     csNhanhSau: 'dt',                       // CS nhanh xong (đủ cấp dừng) → tới khi đủ cấp CS chạy: 'dt' Dã Tẩu (chế độ Nhiệm Vụ) | 'thap' chỉ Leo Tháp (gục là vào lại, xen kẽ boss) | 'main' chế độ chính
     pbGiuLuot: true,                        // đang dùng CS nhanh: giữ lượt Phó bản trong ngày (vượt hết lượt là nút PB khóa, CS nhanh không vào được) – tới gần 24 giờ mới đi cho kịp trước khi qua ngày
@@ -617,49 +621,56 @@
     try { await tnSpend(); await skSpend(); } finally { if (t0 && tabNow() !== t0) await tabGo(t0); await uiRestore(u0); }
   }
 
-  // ---------- (18/12) Giao dịch trực tiếp (🤝 #u20trade): chuyển ngân lượng / KNB ----------
-  // Bên gửi: lệnh gdLenh {id, ten, vang, knb} → mời theo tên → đặt Lượng/KNB (#gdGoldIn/#gdKnbIn + "Đặt") → Khóa → khi bên kia đã khóa thì Xác nhận.
-  // Bên nhận (gdNhan): chấp nhận lời mời, chỉ Khóa + Xác nhận khi bên mình trống (không đặt đồ / tiền) → không bao giờ mất gì.
+  // ---------- (18/12) Gom tiền về acc chính qua Giao Dịch Trực Tiếp (🤝 #u20trade) – chỉ clone → acc chính, không giao dịch với người khác ----------
+  // Clone: mời acc chính → đặt Lượng/KNB (#gdGoldIn/#gdKnbIn + "Đặt") → Khóa → khi acc chính đã khóa thì Xác nhận. Acc chính bận (đang nhận của clone khác) thì mời lại, tối đa 10 phút.
+  // Acc chính: chấp nhận lời mời của clone, chỉ Khóa + Xác nhận khi bên mình trống (không đặt đồ / tiền) → không bao giờ mất gì.
   function gdUI() { return g('TRADE_UI'); }
   function gdSides() { var u = gdUI(), a = u && u.active, s = S(); if (!a || !a.a || !a.b || !s) return null; var me = a.a.name === s.name ? a.a : a.b.name === s.name ? a.b : null; if (!me) return null; return { t: a, me: me, op: me === a.a ? a.b : a.a }; }
   function gdEmpty(x) { return !((x.items || []).length || (+x.gold || 0) > 0 || (+x.knb || 0) > 0); }
   function gdModalOpen() { var f = g('isTradeModalOpen'); return typeof f === 'function' ? !!f() : !!$('#gdRoot'); }
   async function gdOpen() { if (gdModalOpen()) return true; await closeModal(); var b = $('#u20trade'); if (!b) return false; b.click(); await sl(1200); return gdModalOpen(); }
-  function gdLenhKey(id) { var s = S(); return 'vlhb_gdDone_' + (s ? s.name : '') + '_' + id; }
+  function gdMain() { return String(cfg.gdAccChinh || '').trim(); }
+  function gdNames(v) { return String(v || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean); }
+  function fmtTien(vang, knb) { return [vang ? (vang / 1e4).toLocaleString('vi-VN') + ' vạn lượng' : '', knb ? knb + ' KNB' : ''].filter(Boolean).join(' + '); }
+  function gdAmount(s) { var vang = Math.max(0, Math.floor(((+s.gold || 0) - Math.max(0, +cfg.gdGiu || 0) * 1e4) / 1e4) * 1e4), knb = cfg.gdGuiKnb ? Math.max(0, (+s.knb || 0) | 0) : 0; return { vang: vang, knb: knb }; }
   async function gdTick(now) {                 // true = đang giao dịch, bỏ qua phần còn lại của nhịp
-    var u = gdUI(); if (!u) return false;
-    var L = cfg.gdLenh, G = A.gd;
-    if (L && L.id && !G) {                       // lệnh chuyển tiền mới
-      var dk = gdLenhKey(L.id); var was = false; try { was = !!localStorage.getItem(dk); } catch (e) {}
-      if (!was && Math.abs(now - (+L.id || 0)) > 10 * 60e3) { was = true; try { localStorage.setItem(dk, '1'); } catch (e) {} }   // lệnh cũ hơn 10 phút (cấu hình lưu lại / mở lại app) → không chạy lại, tránh chuyển 2 lần
-      if (!was) {
-        try { localStorage.setItem(dk, String(Date.now())); } catch (e) {}
-        var ten = String(L.ten || '').trim(), vang = Math.max(0, Math.floor((+L.vang || 0) * 1e4)), knb = Math.max(0, Math.floor(+L.knb || 0)), s = S();
-        if (!ten || (!vang && !knb)) log('[Giao dịch] Lệnh chuyển thiếu tên người nhận hoặc số tiền → bỏ');
-        else if (ten === s.name) log('[Giao dịch] Không chuyển cho chính mình → bỏ');
-        else if ((+s.gold || 0) < vang || (+s.knb || 0) < knb) log('[Giao dịch] Không đủ tiền để chuyển ' + fmtTien(vang, knb) + ' (đang có ' + Math.floor((+s.gold || 0) / 1e4) + ' vạn lượng, ' + ((+s.knb || 0) | 0) + ' KNB) → bỏ');
-        else if (u.active) log('[Giao dịch] Đang có 1 giao dịch khác chưa xong → bỏ lệnh chuyển, làm lại sau');
-        else { G = A.gd = { ten: ten, vang: vang, knb: knb, step: 0, t: now, g0: +s.gold || 0, k0: +s.knb || 0 }; log('[Giao dịch] Chuyển ' + fmtTien(vang, knb) + ' cho "' + ten + '"'); }
+    var u = gdUI(), s = S(), main = gdMain(); if (!u || !s || !main) return false;
+    if (main === s.name) return gdRecvStep(now);   // acc chính: nhận
+    var G = A.gd;
+    if (!G) {                                     // acc clone: có lệnh "Gom ngay" hoặc tới ngưỡng tự gửi?
+      var why = '', L = cfg.gdLenh;
+      if (L && L.id) {
+        var dk = 'vlhb_gdDone_' + s.name + '_' + L.id, was = false; try { was = !!localStorage.getItem(dk); } catch (e) {}
+        if (!was) { try { localStorage.setItem(dk, String(now)); } catch (e) {} if (Math.abs(now - (+L.id || 0)) <= 10 * 60e3) why = 'lệnh Gom ngay'; }   // lệnh cũ hơn 10 phút (lưu lại cấu hình / mở lại app) → không chạy lại
+      }
+      if (!why && cfg.gdTuGui && (+s.gold || 0) >= Math.max(1, +cfg.gdNguong || 0) * 1e4 && now - (A.gdAutoT || 0) > 30 * 60e3) { A.gdAutoT = now; why = 'đủ ngưỡng ' + (+cfg.gdNguong || 0) + ' vạn'; }
+      if (!why) return false;
+      var m = gdAmount(s);
+      if (!m.vang && !m.knb) { log('[Gom tiền] ' + why + ': không có gì để gửi (giữ lại ' + (+cfg.gdGiu || 0) + ' vạn)'); return false; }
+      if (u.active) { log('[Gom tiền] Đang có giao dịch khác chưa xong → để lần sau'); return false; }
+      G = A.gd = { ten: main, vang: m.vang, knb: m.knb, step: 0, t: now, t0: now, g0: +s.gold || 0, k0: +s.knb || 0, n: 0 };
+      log('[Gom tiền] ' + why + ' → gửi ' + fmtTien(m.vang, m.knb) + ' về acc chính "' + main + '"');
+    }
+    return gdSendStep(G, now);
+  }
+  async function gdSendStep(G, now) {
+    var sd = gdSides(), s = S();
+    function fail(why) { log('[Gom tiền] ' + why); A.gd = null; var c = $('#gdCancelBtn'); if (sd && c) c.click(); }
+    if (G.step === 0) {                         // mời acc chính
+      if (now - G.t0 > 10 * 60e3) { A.gd = null; await closeModal(); log('[Gom tiền] 10 phút acc chính "' + G.ten + '" chưa nhận (không online / đang bận / chưa bật auto) → dừng, tiền không mất'); return false; }
+      if (now - (G.inv || 0) < 45e3) { st('Gom tiền: chờ acc chính "' + G.ten + '" nhận'); if (sd) G.step = 1; else return false; }   // chờ acc chính nhận: không chặn việc khác
+      else {
+        if (!(await gdOpen())) return true;
+        var tn = $('#gdTargetName'), go = $('#gdInviteGo');
+        if (!tn || !go) return true;
+        tn.value = G.ten; go.click(); await sl(800); G.inv = now; G.n++;
+        if (G.n === 1) log('[Gom tiền] Đã mời acc chính "' + G.ten + '", chờ nhận'); await closeModal(); return false;
       }
     }
-    if (G) return gdSendStep(G, now);
-    if (cfg.gdNhan) return gdRecvStep(now);
-    return false;
-  }
-  function fmtTien(vang, knb) { return [vang ? (vang / 1e4).toLocaleString('vi-VN') + ' vạn lượng' : '', knb ? knb + ' KNB' : ''].filter(Boolean).join(' + '); }
-  async function gdSendStep(G, now) {
-    var u = gdUI(), sd = gdSides(), s = S();
-    function fail(why) { log('[Giao dịch] ' + why); A.gd = null; var c = $('#gdCancelBtn'); if (sd && c) c.click(); }
-    if (G.step === 0) {                         // mời theo tên
-      if (!(await gdOpen())) { if (now - G.t > 30e3) fail('Không mở được bảng Giao Dịch → bỏ'); return true; }
-      var tn = $('#gdTargetName'), go = $('#gdInviteGo');
-      if (!tn || !go) { if (now - G.t > 30e3) fail('Không thấy ô mời theo tên → bỏ'); return true; }
-      tn.value = G.ten; tn.dispatchEvent(new Event('input', { bubbles: true })); go.click(); await sl(800);
-      G.step = 1; G.t = now; log('[Giao dịch] Đã gửi lời mời tới "' + G.ten + '", chờ chấp nhận'); st('Giao dịch: chờ "' + G.ten + '" chấp nhận'); return true;
-    }
-    if (G.step === 1) {                         // chờ bên kia chấp nhận
-      if (!sd) { if (now - G.t > 90e3) { A.gd = null; await closeModal(); log('[Giao dịch] "' + G.ten + '" không chấp nhận trong 90 giây (không online / sai tên / từ chối) → bỏ'); } st('Giao dịch: chờ "' + G.ten + '" chấp nhận'); return true; }
-      if (sd.op.name !== G.ten) { fail('Đang giao dịch với "' + sd.op.name + '" chứ không phải "' + G.ten + '" → hủy'); return true; }
+    if (G.step === 1) {                         // acc chính đã nhận → đặt tiền
+      if (!sd) { G.step = 0; return true; }
+      if (sd.op.name !== G.ten) { fail('Đang giao dịch với "' + sd.op.name + '" chứ không phải acc chính → hủy'); return true; }
+      var m = gdAmount(s); if (m.vang < G.vang) G.vang = m.vang; if (m.knb < G.knb) G.knb = m.knb;   // tiền vừa bị trừ bớt thì gửi phần còn lại
       if (!(await gdOpen())) return true;
       var gi = $('#gdGoldIn'), ki = $('#gdKnbIn'), ap = $('#gdApplyMoney');
       if (!gi || !ki || !ap) return true;
@@ -667,43 +678,45 @@
       G.step = 2; G.t = now; return true;
     }
     if (!sd) {                                  // giao dịch đã đóng: xong hay bị hủy?
-      var dg = (G.g0 - (+s.gold || 0)), dk = (G.k0 - (+s.knb || 0));
-      if (G.step >= 4 && (dg >= G.vang || dk >= G.knb)) log('[Giao dịch] ✅ Đã chuyển ' + fmtTien(G.vang, G.knb) + ' cho "' + G.ten + '"');
-      else log('[Giao dịch] Giao dịch bị đóng / hủy trước khi xong (tiền không mất) – lệnh chuyển cho "' + G.ten + '" dừng');
+      var dg = G.g0 - (+s.gold || 0), dk = G.k0 - (+s.knb || 0);
+      if (G.step >= 4 && (dg >= G.vang * 0.99 || dk >= G.knb) && (G.vang || G.knb)) log('[Gom tiền] ✅ Đã gửi ' + fmtTien(G.vang, G.knb) + ' về acc chính "' + G.ten + '"');
+      else log('[Gom tiền] Giao dịch bị đóng / hủy trước khi xong (tiền không mất)');
       A.gd = null; await closeModal(); return false;
     }
-    if (now - G.t > 180e3) { fail('Quá 3 phút chưa xong (bên kia chưa khóa / xác nhận) → hủy giao dịch'); return true; }
+    if (now - G.t > 180e3) { fail('Quá 3 phút acc chính chưa khóa / xác nhận → hủy giao dịch'); return true; }
     if (!(await gdOpen())) return true;
-    if (G.step === 2) {                         // kiểm tra đúng số tiền rồi khóa
-      if ((+sd.me.gold || 0) !== G.vang || (+sd.me.knb || 0) !== G.knb || (sd.me.items || []).length) { if (now - G.t > 15e3) { G.step = 1; } st('Giao dịch: đang đặt tiền'); return true; }
+    if (G.step === 2) {                         // đúng số tiền rồi mới khóa
+      if ((+sd.me.gold || 0) !== G.vang || (+sd.me.knb || 0) !== G.knb || (sd.me.items || []).length) { if (now - G.t > 15e3) G.step = 1; st('Gom tiền: đang đặt tiền'); return true; }
       if (!sd.me.locked) { var lb = $('#gdLockBtn'); if (lb) { lb.click(); await sl(800); } }
       G.step = 3; return true;
     }
     if (G.step === 3) {                         // cả 2 bên khóa → xác nhận
       if (!sd.me.locked) { G.step = 2; return true; }
-      if (!sd.op.locked) { st('Giao dịch: chờ "' + G.ten + '" khóa'); return true; }
+      if (!sd.op.locked) { st('Gom tiền: chờ acc chính khóa'); return true; }
       var cb = $('#gdConfirmBtn'); if (cb && !cb.disabled) { cb.click(); await sl(800); G.step = 4; }
       return true;
     }
-    st('Giao dịch: chờ "' + G.ten + '" xác nhận'); return true;
+    st('Gom tiền: chờ acc chính xác nhận'); return true;
   }
-  async function gdRecvStep(now) {
-    var u = gdUI(), sd = gdSides();
+  async function gdRecvStep(now) {             // acc chính
+    var u = gdUI(), sd = gdSides(), ok = gdNames(cfg.gdTuAcc);
     if (!sd) {
       A.gdR = null;
-      var inv = (u.invites || [])[0]; if (!inv || userBusy()) return false;
+      var inv = (u.invites || []).filter(function (x) { return !ok.length || ok.indexOf(String(x.fromName || '').trim()) >= 0; })[0];
+      if (!inv || userBusy()) return false;
       if (!(await gdOpen())) return false;
-      var acc = $('#mBody [data-gd-acc]'); if (!acc) return false;
-      acc.click(); await sl(1200); A.gdR = { t: now, from: inv.fromName }; log('[Giao dịch] Nhận lời mời giao dịch của "' + inv.fromName + '" (bên mình không đặt gì, chỉ nhận)');
+      var acc = $('#mBody [data-gd-acc="' + inv.id + '"]') || $('#mBody [data-gd-acc]'); if (!acc) return false;
+      acc.click(); await sl(1200); A.gdR = { t: Date.now(), from: inv.fromName }; log('[Gom tiền] Nhận giao dịch từ acc clone "' + inv.fromName + '" (bên mình không đặt gì, chỉ nhận)');
       return true;
     }
+    if (ok.length && ok.indexOf(sd.op.name) < 0) return false;   // giao dịch với người ngoài danh sách: để bạn tự làm
     var R0 = A.gdR || (A.gdR = { t: now, from: sd.op.name });
-    if (!gdEmpty(sd.me)) { if (!R0.warn) { R0.warn = 1; log('[Giao dịch] Bên mình đang đặt đồ / tiền → auto không tự khóa / xác nhận, để bạn tự làm'); } return false; }
-    if (now - R0.t > 180e3) { log('[Giao dịch] "' + sd.op.name + '" quá 3 phút chưa khóa → hủy giao dịch'); if (await gdOpen()) { var c = $('#gdCancelBtn'); if (c) c.click(); } A.gdR = null; await closeModal(); return true; }
-    if (!sd.op.locked) { st('Giao dịch: chờ "' + sd.op.name + '" đặt tiền & khóa'); return true; }
+    if (!gdEmpty(sd.me)) { if (!R0.warn) { R0.warn = 1; log('[Gom tiền] Bên mình đang đặt đồ / tiền → auto không tự khóa / xác nhận, để bạn tự làm'); } return false; }
+    if (now - R0.t > 180e3) { log('[Gom tiền] "' + sd.op.name + '" quá 3 phút chưa khóa → hủy giao dịch'); if (await gdOpen()) { var c = $('#gdCancelBtn'); if (c) c.click(); } A.gdR = null; await closeModal(); return true; }
+    if (!sd.op.locked) { st('Gom tiền: chờ "' + sd.op.name + '" đặt tiền & khóa'); return true; }
     if (!(await gdOpen())) return true;
     if (!sd.me.locked) { var lb = $('#gdLockBtn'); if (lb) { lb.click(); await sl(800); } return true; }
-    if (!sd.me.confirmed) { var cb = $('#gdConfirmBtn'); if (cb && !cb.disabled) { cb.click(); await sl(800); log('[Giao dịch] Xác nhận nhận ' + fmtTien(+sd.op.gold || 0, +sd.op.knb || 0) + ((sd.op.items || []).length ? ' + ' + sd.op.items.length + ' món đồ' : '') + ' từ "' + sd.op.name + '"'); } }
+    if (!sd.me.confirmed) { var cb = $('#gdConfirmBtn'); if (cb && !cb.disabled) { cb.click(); await sl(800); log('[Gom tiền] Nhận ' + fmtTien(+sd.op.gold || 0, +sd.op.knb || 0) + ((sd.op.items || []).length ? ' + ' + sd.op.items.length + ' món đồ' : '') + ' từ "' + sd.op.name + '"'); } }
     return true;
   }
 
@@ -724,9 +737,10 @@
     if (sec < 90 && up < 1) A.csnThapYeu = (A.csnThapYeu | 0) + 1; else A.csnThapYeu = 0;
     if (A.csnThapYeu >= 3) { A.csnThapYeu = 0; A.csnThapBo = m.reb; log('[CS nhanh – Tháp] 3 lượt liền gục nhanh, không lên cấp → acc chưa đủ khoẻ cho Leo Tháp, lần CS này chuyển về CS nhanh bằng Phó bản'); }
   }
+  function csnLvF(s) { var J = g('J'), E = J && J.exp, n = E && +E[(s.lvl | 0) - 1]; return (s.lvl | 0) + (n > 0 ? Math.min(0.999, (+s.xp || 0) / n) : 0); }   // cấp có phần lẻ
   function towerBestOf(s) { return (s && s.rw && s.rw.stat && s.rw.stat.towerBest) | 0; }
   async function csnThapGo(why) {             // vào tháp cho CS nhanh – kiểu Tháp
-    var s = S(), ok = await setMode('tower', why);
+    var s = S(), ok = await setMode('tower', why); A.csnTW = null;   // đo tốc độ lại từ đầu mỗi lần vào tháp
     if (ok) { A.csnThapFail = 0; A.csnTR = { t: Date.now(), lv: s.lvl | 0, reb: rebOf(s) }; if (!A.csnTLv0) A.csnTLv0 = s.lvl | 0; }
     else if ((A.csnThapFail = (A.csnThapFail | 0) + 1) >= 3) { A.csnThapFail = 0; A.csnThapT = Date.now() + 52e3; log('[CS nhanh – Tháp] 3 lần chưa vào được tháp → 1 phút sau thử lại'); }
     return ok;
@@ -1292,7 +1306,7 @@
       if (cfg.autoCs && !inDg && !userBusy() && A.act !== 'tongKim' && csReady()) { if (await taskCs()) return; }
 
       // (18/12) Giao dịch chuyển tiền: đang giao dịch thì tạm bỏ qua việc khác (tối đa ~3 phút)
-      try { if (await gdTick(now)) { if (!/^Giao dịch/.test(A.status)) st('Đang giao dịch'); return; } } catch (eG) { log('[Giao dịch] Lỗi: ' + (eG && eG.message || eG)); A.gd = null; }
+      try { if (await gdTick(now)) { if (!/^Gom tiền/.test(A.status)) st('Gom tiền: đang giao dịch'); return; } } catch (eG) { log('[Gom tiền] Lỗi: ' + (eG && eG.message || eG)); A.gd = null; }
 
       // việc đang làm
       try { await rideSync(); } catch (eR) {}
@@ -1458,6 +1472,15 @@
       }
       if (!csnOn()) A.csnTLv0 = 0;
       if (csnThap() && !inDg && !ltOn && !pbDue()) {
+        if (s.mode === 'tower' && g('R') && g('R').tower) {   // đo tốc độ lên cấp trong tháp: 8 phút mà chưa lên nổi 1 cấp → tháp chậm hơn PB, lần CS này về CS nhanh bằng Phó bản
+          var lf = csnLvF(s);
+          if (!A.csnTW) A.csnTW = { t: now, f: lf };
+          else if (now - A.csnTW.t >= 8 * 60e3) {
+            var gain = lf - A.csnTW.f;
+            if (gain < 1) { A.csnThapBo = rebOf(s); A.csnTW = null; A.csnTR = null; log('[CS nhanh – Tháp] 8 phút trong tháp chỉ lên ' + gain.toFixed(2) + ' cấp (quái tầng ' + towerFloor() + ' quá trâu) → tháp chậm hơn Phó bản, lần CS này chuyển về CS nhanh bằng Phó bản'); await setMode('farm', 'CS nhanh: tháp quá chậm → Phó bản'); return; }
+            log('[CS nhanh – Tháp] 8 phút: +' + gain.toFixed(2) + ' cấp (tầng ' + towerFloor() + ')'); A.csnTW = { t: now, f: lf };
+          }
+        } else A.csnTW = null;
         if (s.mode === 'tower') { if (!A.csnTR) A.csnTR = { t: now, lv: s.lvl | 0, reb: rebOf(s) }; st('CS nhanh – Leo Tháp: cấp ' + (s.lvl | 0) + '/' + csnLv() + (towerFloor() ? ', tầng ' + towerFloor() : '')); return; }
         if (now - (A.csnThapT || 0) >= 8e3) { A.csnThapT = now; await csnThapGo('CS nhanh – Leo Tháp (acc khoẻ)'); }
         return;
