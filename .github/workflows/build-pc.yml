@@ -3,6 +3,7 @@ name: Build PC Vo Lam Hung Ba (Windows exe)
 on:
   workflow_dispatch:
   push:
+    branches: [ main ]   # chỉ nhánh main mới build exe PC (nhánh khoá / tag không được ghi đè pc-latest)
     paths:
       - 'pc/**'
       - 'shared/**'
