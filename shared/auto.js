@@ -1480,7 +1480,7 @@
             if (gain < 1) { A.csnThapBo = rebOf(s); A.csnTW = null; A.csnTR = null; log('[CS nhanh – Tháp] 8 phút trong tháp chỉ lên ' + gain.toFixed(2) + ' cấp (quái tầng ' + towerFloor() + ' quá trâu) → tháp chậm hơn Phó bản, lần CS này chuyển về CS nhanh bằng Phó bản'); await setMode('farm', 'CS nhanh: tháp quá chậm → Phó bản'); return; }
             log('[CS nhanh – Tháp] 8 phút: +' + gain.toFixed(2) + ' cấp (tầng ' + towerFloor() + ')'); A.csnTW = { t: now, f: lf };
           }
-        } else A.csnTW = null;
+        }   // gục trong tháp (game tự vào lại, R.tower trống vài giây) không đo lại từ đầu – chỉ đo lại khi auto vào tháp (csnThapGo)
         if (s.mode === 'tower') { if (!A.csnTR) A.csnTR = { t: now, lv: s.lvl | 0, reb: rebOf(s) }; st('CS nhanh – Leo Tháp: cấp ' + (s.lvl | 0) + '/' + csnLv() + (towerFloor() ? ', tầng ' + towerFloor() : '')); return; }
         if (now - (A.csnThapT || 0) >= 8e3) { A.csnThapT = now; await csnThapGo('CS nhanh – Leo Tháp (acc khoẻ)'); }
         return;
