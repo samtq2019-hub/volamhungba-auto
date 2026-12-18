@@ -212,6 +212,7 @@ class GameTabManager(
     private val lastScanHeartbeatMs = LongArray(TabLimits.SLOT_COUNT) { System.currentTimeMillis() }
     private val gameLogStickyMs = 8_000L
     private val lastMainFrameError = arrayOfNulls<Int>(TabLimits.SLOT_COUNT)
+    private val pageLoadGen = IntArray(TabLimits.SLOT_COUNT)   // (18/12) đếm lần tải trang – kiểm tra kẹt màn tải chỉ áp cho đúng lần tải đó
     private val retryRunnables = arrayOfNulls<Runnable>(TabLimits.SLOT_COUNT)
     private val recoveryRunnables = arrayOfNulls<Runnable>(TabLimits.SLOT_COUNT)
     private val slotAttachers = arrayOfNulls<(WebView) -> Unit>(TabLimits.SLOT_COUNT)
@@ -573,6 +574,20 @@ class GameTabManager(
                         mainFrameRetryCount[tabIndex] = 0
                         updateStatus(tabIndex, "Trang đã sẵn sàng")
                     }
+                    // (18/12) Kẹt màn "Đang nạp giao diện & tính năng…" (tài nguyên game lỗi 522 / mạng chập chờn): 2 phút sau trang vẫn chưa có
+                    // dữ liệu game (biến S) và không có ô đăng nhập → tải lại trang
+                    val loadUrl = url
+                    val gen = ++pageLoadGen[tabIndex]
+                    mainHandler.postDelayed({
+                        val wv = webViews.getOrNull(tabIndex) ?: return@postDelayed
+                        if (!isTabActive[tabIndex] || !_isSystemRunning.value || wv.url != loadUrl || pageLoadGen[tabIndex] != gen) return@postDelayed
+                        wv.evaluateJavascript("(function(){try{return (typeof S!=='undefined'&&!!S)||!!document.querySelector('#agPass')}catch(e){return false}})()") { r ->
+                            if (r == "false" && isTabActive[tabIndex] && pageLoadGen[tabIndex] == gen) {
+                                appendGameLog(tabIndex, "[App] Trang game kẹt ở màn tải quá 2 phút (máy chủ chập chờn) → tự tải lại")
+                                scheduleMainFrameRetry(tabIndex, wv, -522)
+                            }
+                        }
+                    }, 120_000L)
                     if (_isSystemRunning.value) {
                         val account = prefs.getAccount(tabIndex)
                         if (account.username.isNotBlank() && account.password.isNotBlank()) {
@@ -612,37 +627,20 @@ class GameTabManager(
             ) {
                 super.onReceivedError(view, request, error)
                 if (request?.isForMainFrame != true || !isTabActive[tabIndex]) return
+                scheduleMainFrameRetry(tabIndex, view, error?.errorCode ?: 0)
+            }
 
-                val code = error?.errorCode ?: 0
-                lastMainFrameError[tabIndex] = code
-
-                // Không bao giờ bỏ cuộc: lỗi mạng / máy chủ bảo trì thì tự tải lại liên tục để vào game ngay khi máy chủ mở lại
-                val attempt = mainFrameRetryCount[tabIndex] + 1
-                mainFrameRetryCount[tabIndex] = attempt
-                if (attempt == MAX_MAIN_FRAME_RETRY + 1) {
-                    addNotice("Tab ${tabIndex + 1}: không vào được game", "Máy chủ không phản hồi hoặc mất mạng (mã lỗi $code) — app tự tải lại mỗi phút cho tới khi vào được")
-                }
-                val delayMs = when {
-                    code == WebViewClient.ERROR_HOST_LOOKUP -> 30_000L
-                    attempt > MAX_MAIN_FRAME_RETRY -> 60_000L
-                    else -> MAIN_FRAME_RETRY_BASE_MS * attempt
-                }
-                updateStatus(tabIndex, if (attempt > MAX_MAIN_FRAME_RETRY || code == WebViewClient.ERROR_HOST_LOOKUP) "⏳ Máy chủ chưa phản hồi — tự tải lại sau ${delayMs / 1000}s (lần $attempt)" else "Đang kết nối lại máy chủ... (lần $attempt/$MAX_MAIN_FRAME_RETRY)")
-
-                retryRunnables[tabIndex]?.let { mainHandler.removeCallbacks(it) }
-                val retryRunnable = Runnable {
-                    retryRunnables[tabIndex] = null
-                    if (tabIndex >= tabCount) return@Runnable
-                    if (isTabActive[tabIndex] && _isSystemRunning.value) {
-                        val account = prefs.getAccount(tabIndex)
-                        val targetUrl = account.customUrl.ifBlank { prefs.getClusterUrl(prefs.getCluster()) }
-                        try {
-                            (webViews[tabIndex] ?: view)?.loadUrl(targetUrl)
-                        } catch (_: Exception) {}
-                    }
-                }
-                retryRunnables[tabIndex] = retryRunnable
-                mainHandler.postDelayed(retryRunnable, delayMs)
+            // (18/12) Cloudflare 520–527 (VD 522 "Connection timed out"), 502/503/504: máy chủ game không phản hồi nhưng trang lỗi vẫn tải
+            // "thành công" → onReceivedError không chạy, tab đứng mãi ở trang lỗi. Coi như lỗi mạng: tự tải lại.
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: android.webkit.WebResourceResponse?
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                val st = errorResponse?.statusCode ?: 0
+                if (request?.isForMainFrame != true || !isTabActive[tabIndex] || st < 500) return
+                scheduleMainFrameRetry(tabIndex, view, st)
             }
 
             override fun onRenderProcessGone(view: WebView?, detail: android.webkit.RenderProcessGoneDetail?): Boolean {
@@ -661,6 +659,38 @@ class GameTabManager(
         webViews[tabIndex] = webView
         slotAttachers[tabIndex]?.invoke(webView)
         return webView
+    }
+
+    private fun scheduleMainFrameRetry(tabIndex: Int, view: WebView?, code: Int) {
+        lastMainFrameError[tabIndex] = code
+
+        // Không bao giờ bỏ cuộc: lỗi mạng / máy chủ bảo trì thì tự tải lại liên tục để vào game ngay khi máy chủ mở lại
+        val attempt = mainFrameRetryCount[tabIndex] + 1
+        mainFrameRetryCount[tabIndex] = attempt
+        if (attempt == MAX_MAIN_FRAME_RETRY + 1) {
+            addNotice("Tab ${tabIndex + 1}: không vào được game", "Máy chủ không phản hồi hoặc mất mạng (mã lỗi $code) — app tự tải lại mỗi phút cho tới khi vào được")
+        }
+        val delayMs = when {
+            code == WebViewClient.ERROR_HOST_LOOKUP -> 30_000L
+            attempt > MAX_MAIN_FRAME_RETRY -> 60_000L
+            else -> MAIN_FRAME_RETRY_BASE_MS * attempt
+        }
+        updateStatus(tabIndex, if (attempt > MAX_MAIN_FRAME_RETRY || code == WebViewClient.ERROR_HOST_LOOKUP) "⏳ Máy chủ chưa phản hồi — tự tải lại sau ${delayMs / 1000}s (lần $attempt)" else "Đang kết nối lại máy chủ... (lần $attempt/$MAX_MAIN_FRAME_RETRY)")
+
+        retryRunnables[tabIndex]?.let { mainHandler.removeCallbacks(it) }
+        val retryRunnable = Runnable {
+            retryRunnables[tabIndex] = null
+            if (tabIndex >= tabCount) return@Runnable
+            if (isTabActive[tabIndex] && _isSystemRunning.value) {
+                val account = prefs.getAccount(tabIndex)
+                val targetUrl = account.customUrl.ifBlank { prefs.getClusterUrl(prefs.getCluster()) }
+                try {
+                    (webViews[tabIndex] ?: view)?.loadUrl(targetUrl)
+                } catch (_: Exception) {}
+            }
+        }
+        retryRunnables[tabIndex] = retryRunnable
+        mainHandler.postDelayed(retryRunnable, delayMs)
     }
 
     fun loginAll() {

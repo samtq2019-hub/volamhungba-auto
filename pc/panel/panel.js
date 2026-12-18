@@ -129,7 +129,7 @@
 
   // ---- gia tri mac dinh cua auto (khop voi ma auto) ----
   var DEFV = { main: 'quest', diemDanh: true, mocCap: true, linhKhi: true, ruongPd: false, ruongPdMin: 300, moHongBao: false, partyRole: 'OFF', partyLeader: '', partyInvite: '', uyThac: false, uyThacTu: 23, uyThacDen: 7, dtBoGold: true, dtGoldMax: 10, dtDoiLdt: true, dtVangTu: 0, dtLdtMoi: false, satThu: false, satThuCap: 90, satThuNgay: 3, satThuGiu: 0, ldtSo: 0, knbGiu: 0,
-    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, tongKim: false, uuTien: 'tg,hk,lt', autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, thapReset: false, thapResetMax: 50, thapResetTang: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, tuDangNhapLai: true, tatXoayChieu: true, pkAuto: false, pkBoQua: 'Age', pkChiYeu: true, csNhanh: false, csNhanhLv: 80, csNhanhPb: 'hsl', csNhanhSauDt: true, csNhanhSau: 'dt', pbGiuLuot: true, tuCongDiem: true, tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0, skTheoBang: false };
+    pb: true, bossTuan: true, tongSu: true, bossHk: true, luaTrai: true, bossTg: true, tongKim: false, uuTien: 'tg,hk,lt', autoCs: false, pauseSec: 90, farmMap: -2, thapTu: 0, thapReset: false, thapResetMax: 50, thapResetTang: 0, chongKet: true, bossNoRide: true, hkBo: true, hkMaxPhut: 0, tuDangNhapLai: true, tatXoayChieu: true, pkAuto: false, pkBoQua: 'Age', pkChiYeu: true, csNhanh: false, csNhanhLv: 80, csNhanhPb: 'hsl', csNhanhSauDt: true, csNhanhKieu: 'pb', csNhanhSau: 'dt', pbGiuLuot: true, tuCongDiem: true, tnTuDat: false, tnDuDo: true, tnStr: 0, tnDex: 0, tnVit: 0, tnEng: 0, skTheoBang: false };
   var ZONES_VN = ['Dược Vương Cốc (1–10)', 'Hoa Sơn (10–20)', 'Kiếm Các Tây Bắc (20–30)', 'Thục Cương sơn (30–40)', 'Thanh Thành sơn (40–50)', 'Thiên Tâm động (50–60)', 'Hoành Sơn Phái (60–70)', 'Lâm Du Quan (70–80)', 'Chân núi Trường Bạch (80–90)', 'Sa Mạc 1 (90–100)', 'Sa Mạc 2 (100–110)', 'Tiến Cúc động (110–120)', 'Khoả Lang động (120–130)', 'Sa Mạc 3 (130–140)', 'Trường Bạch sơn Nam (140–150)', 'Trường Bạch sơn Bắc (150–160)', 'Phong Lăng độ (160–170)', 'Mạc Cao Quật (170–180)', 'Băng Hà động (180–190)', 'Dương Trung động (190–200)', 'Map Train Cấp 200 (200–250)', 'Map Train Cấp 300 (250–300)'];
   function gv(cfg, k, t) { if (cfg[k] !== undefined) return cfg[k]; if (DEFV[k] !== undefined) return DEFV[k]; return t === 'num' ? 0 : (t === 'text' ? '' : false); }
 
@@ -419,9 +419,25 @@
     c = card('Chuyển Sinh');
     c.appendChild(grid([mkCheck('⚡ CS nhanh (sau Chuyển Sinh)', 'csNhanh', 'Cấp còn thấp sau CS: vào Phó bản cao nhất, đánh tới ải kế cuối (VD 6/7, 7/8) thì ra, không đánh ải cuối (game chỉ trừ lượt khi vượt qua phó bản → không mất lượt), vào lại liên tục tới cấp bên cạnh rồi về chế độ chính (Dã Tẩu / Luyện công / Lửa Trại) tới khi đủ cấp CS. Thua 3 lần/15 phút ở 1 phó bản thì xuống phó bản thấp hơn. Boss HK / Lửa Trại vẫn ưu tiên.'), mkNum('CS nhanh (Phó bản) tới cấp', 'csNhanhLv', 'rồi chạy Dã Tẩu hoặc Leo Tháp (chọn bên dưới) tới khi đủ cấp CS. 0 = cấp cần CS − 10', 300), mkSelect('Phó bản CS nhanh', 'csNhanhPb', [['hsl', 'Hoa Sơn 190 (nhiều kinh nghiệm nhất)'], ['mcb', 'Mạc Cao 170'], ['kct', 'Kiếm Các 140'], ['pdq', 'Phong Đô 110']])]));
     var ccs = curCfg(); if (ccs.csNhanhSau === undefined && ccs.csNhanhSauDt === false) ccs.csNhanhSau = 'main';   // cấu hình cũ: đã bỏ tích "CS nhanh xong → Dã Tẩu"
+    c.appendChild(grid([mkSelect('⚡ CS nhanh kiểu', 'csNhanhKieu', [['pb', 'Phó bản – acc CS thấp (như cũ)'], ['thap', 'Leo Tháp – acc khoẻ (sau CS leo Thông Thiên Tháp tới cấp mốc, gục là vào lại; dưới cấp 10 đi PB cho đủ cấp vào tháp; 3 lượt liền gục < 90 giây không lên cấp → lần CS đó về kiểu Phó bản)']])]));
     c.appendChild(grid([mkSelect('📜 CS nhanh xong (đủ cấp dừng) → chạy tới khi đủ cấp CS', 'csNhanhSau', [['dt', '1. Dã Tẩu (chế độ Nhiệm Vụ, tự dùng Lệnh Bài Dã Tẩu khi hết lượt)'], ['thap', '2. Leo Tháp (chỉ leo tháp, gục là vào lại, giờ boss vẫn đi)'], ['main', 'Chế độ chính']]), mkCheck('🗓 Giữ lượt Phó bản cho CS nhanh, đi PB hằng ngày sát 24 giờ', 'pbGiuLuot', 'Vượt hết 2 lượt/ngày thì nút PB khóa → CS nhanh không vào được. Auto để dành lượt, tự tính thời gian để đi xong các PB còn lượt trước 24 giờ (qua ngày game làm mới)')]));
     c.appendChild(el('div', 'hint', '➕ Cộng điểm: auto dùng ô "Tự cộng điểm tiềm năng và võ công" của game (Trợ Thủ), nhánh tiềm năng "Tự nhận diện". Auto không tự cộng điểm nữa.'));
     c.appendChild(grid([mkCheck('Tự Chuyển Sinh khi đủ cấp', 'autoCs', 'CS 1–10: cấp 100 · 11–50: 150 · 51–100: 180 · 101–150: 200 · 151–200: 220 · 201–250: 250 · 251–300: 280 · 301+: 300')]));
+    p.appendChild(c);
+    // (18/12) Giao dịch: chuyển ngân lượng / KNB qua Giao Dịch Trực Tiếp của game
+    c = card('🤝 Giao dịch – chuyển tiền');
+    c.appendChild(grid([mkCheck('Tự nhận tiền khi có người mời giao dịch', 'gdNhan', 'Chấp nhận lời mời của bất kỳ ai, chỉ tự Khóa + Xác nhận khi bên mình KHÔNG đặt gì (chỉ nhận vào, không mất gì). Bên kia 3 phút chưa khóa thì tự hủy')]));
+    var gw = el('div', 'grid'), gf = function (lb, type, ph) { var f = el('div', 'fld'); f.appendChild(el('label', '', esc(lb))); var i = el('input'); i.type = type; i.placeholder = ph || ''; if (type === 'number') i.min = '0'; f.appendChild(i); gw.appendChild(f); return i; };
+    var gTen = gf('Tên nhân vật nhận', 'text', 'VD: Age Ông Ngoại'), gVang = gf('Ngân lượng (vạn)', 'number', '0'), gKnb = gf('KNB', 'number', '0');
+    c.appendChild(gw);
+    var gb = el('button', 'btn', '💸 Chuyển ngay'); gb.onclick = function () {
+      var ten = gTen.value.trim(), v = Math.max(0, +gVang.value || 0), k = Math.max(0, Math.floor(+gKnb.value || 0));
+      if (!ten || (!v && !k)) { toast('Nhập tên người nhận và số tiền'); return; }
+      if (!confirm('Chuyển ' + [v ? v + ' vạn lượng' : '', k ? k + ' KNB' : ''].filter(Boolean).join(' + ') + ' cho "' + ten + '"?')) return;
+      curCfg().gdLenh = { id: Date.now(), ten: ten, vang: v, knb: k }; save('Đã gửi lệnh chuyển – xem Nhật ký');
+    };
+    c.appendChild(gb);
+    c.appendChild(el('div', 'hint', 'Auto mời người nhận theo tên → đặt tiền → Khóa → chờ bên kia khóa → Xác nhận. Người nhận phải online và chấp nhận (bật ô "Tự nhận tiền" ở acc nhận để auto tự làm). 90 giây không chấp nhận / 3 phút chưa xong thì tự hủy, tiền không mất.'));
     p.appendChild(c);
     p.scrollTop = keepScroll;
   }

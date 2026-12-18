@@ -41,6 +41,9 @@
     csNhanh: false,                         // CS nhanh: sau Chuyển Sinh (cấp thấp) vào Phó bản cao nhất, đánh tới ải kế cuối thì ra (chưa vượt = không mất lượt), vào lại – tới cấp csNhanhLv thì về chế độ chính
     csNhanhLv: 80,                          // CS nhanh (Phó bản) tới cấp này rồi chạy Dã Tẩu tới khi đủ cấp CS (mọi mốc CS); 0 = cấp cần CS − 10
     csNhanhSauDt: true,                     // (cũ) CS nhanh xong → Dã Tẩu; thay bằng csNhanhSau, chỉ dùng khi chưa có csNhanhSau
+    gdNhan: false,                          // (18/12) Giao dịch: tự nhận lời mời giao dịch của bất kỳ ai, chỉ chốt khi bên mình KHÔNG đặt gì (chỉ nhận tiền/đồ)
+    gdLenh: null,                           // (18/12) Lệnh chuyển tiền 1 lần từ bảng điều khiển: { id, ten, vang (vạn lượng), knb } – mỗi id làm đúng 1 lần
+    csNhanhKieu: 'pb',                      // (18/12) CS nhanh kiểu: 'pb' Phó bản (acc CS thấp, như cũ) | 'thap' Leo Tháp ngay sau CS (acc khoẻ: 1–2 lượt tháp là qua mốc cấp)
     csNhanhSau: 'dt',                       // CS nhanh xong (đủ cấp dừng) → tới khi đủ cấp CS chạy: 'dt' Dã Tẩu (chế độ Nhiệm Vụ) | 'thap' chỉ Leo Tháp (gục là vào lại, xen kẽ boss) | 'main' chế độ chính
     pbGiuLuot: true,                        // đang dùng CS nhanh: giữ lượt Phó bản trong ngày (vượt hết lượt là nút PB khóa, CS nhanh không vào được) – tới gần 24 giờ mới đi cho kịp trước khi qua ngày
     csNhanhPb: 'hsl',                       // PB dùng cho CS nhanh (mặc định cao nhất Hoa Sơn 190 – nhiều kinh nghiệm nhất); thua 5 lần/10 phút mới tạm xuống 1 bậc
@@ -614,12 +617,120 @@
     try { await tnSpend(); await skSpend(); } finally { if (t0 && tabNow() !== t0) await tabGo(t0); await uiRestore(u0); }
   }
 
+  // ---------- (18/12) Giao dịch trực tiếp (🤝 #u20trade): chuyển ngân lượng / KNB ----------
+  // Bên gửi: lệnh gdLenh {id, ten, vang, knb} → mời theo tên → đặt Lượng/KNB (#gdGoldIn/#gdKnbIn + "Đặt") → Khóa → khi bên kia đã khóa thì Xác nhận.
+  // Bên nhận (gdNhan): chấp nhận lời mời, chỉ Khóa + Xác nhận khi bên mình trống (không đặt đồ / tiền) → không bao giờ mất gì.
+  function gdUI() { return g('TRADE_UI'); }
+  function gdSides() { var u = gdUI(), a = u && u.active, s = S(); if (!a || !a.a || !a.b || !s) return null; var me = a.a.name === s.name ? a.a : a.b.name === s.name ? a.b : null; if (!me) return null; return { t: a, me: me, op: me === a.a ? a.b : a.a }; }
+  function gdEmpty(x) { return !((x.items || []).length || (+x.gold || 0) > 0 || (+x.knb || 0) > 0); }
+  function gdModalOpen() { var f = g('isTradeModalOpen'); return typeof f === 'function' ? !!f() : !!$('#gdRoot'); }
+  async function gdOpen() { if (gdModalOpen()) return true; await closeModal(); var b = $('#u20trade'); if (!b) return false; b.click(); await sl(1200); return gdModalOpen(); }
+  function gdLenhKey(id) { var s = S(); return 'vlhb_gdDone_' + (s ? s.name : '') + '_' + id; }
+  async function gdTick(now) {                 // true = đang giao dịch, bỏ qua phần còn lại của nhịp
+    var u = gdUI(); if (!u) return false;
+    var L = cfg.gdLenh, G = A.gd;
+    if (L && L.id && !G) {                       // lệnh chuyển tiền mới
+      var dk = gdLenhKey(L.id); var was = false; try { was = !!localStorage.getItem(dk); } catch (e) {}
+      if (!was && Math.abs(now - (+L.id || 0)) > 10 * 60e3) { was = true; try { localStorage.setItem(dk, '1'); } catch (e) {} }   // lệnh cũ hơn 10 phút (cấu hình lưu lại / mở lại app) → không chạy lại, tránh chuyển 2 lần
+      if (!was) {
+        try { localStorage.setItem(dk, String(Date.now())); } catch (e) {}
+        var ten = String(L.ten || '').trim(), vang = Math.max(0, Math.floor((+L.vang || 0) * 1e4)), knb = Math.max(0, Math.floor(+L.knb || 0)), s = S();
+        if (!ten || (!vang && !knb)) log('[Giao dịch] Lệnh chuyển thiếu tên người nhận hoặc số tiền → bỏ');
+        else if (ten === s.name) log('[Giao dịch] Không chuyển cho chính mình → bỏ');
+        else if ((+s.gold || 0) < vang || (+s.knb || 0) < knb) log('[Giao dịch] Không đủ tiền để chuyển ' + fmtTien(vang, knb) + ' (đang có ' + Math.floor((+s.gold || 0) / 1e4) + ' vạn lượng, ' + ((+s.knb || 0) | 0) + ' KNB) → bỏ');
+        else if (u.active) log('[Giao dịch] Đang có 1 giao dịch khác chưa xong → bỏ lệnh chuyển, làm lại sau');
+        else { G = A.gd = { ten: ten, vang: vang, knb: knb, step: 0, t: now, g0: +s.gold || 0, k0: +s.knb || 0 }; log('[Giao dịch] Chuyển ' + fmtTien(vang, knb) + ' cho "' + ten + '"'); }
+      }
+    }
+    if (G) return gdSendStep(G, now);
+    if (cfg.gdNhan) return gdRecvStep(now);
+    return false;
+  }
+  function fmtTien(vang, knb) { return [vang ? (vang / 1e4).toLocaleString('vi-VN') + ' vạn lượng' : '', knb ? knb + ' KNB' : ''].filter(Boolean).join(' + '); }
+  async function gdSendStep(G, now) {
+    var u = gdUI(), sd = gdSides(), s = S();
+    function fail(why) { log('[Giao dịch] ' + why); A.gd = null; var c = $('#gdCancelBtn'); if (sd && c) c.click(); }
+    if (G.step === 0) {                         // mời theo tên
+      if (!(await gdOpen())) { if (now - G.t > 30e3) fail('Không mở được bảng Giao Dịch → bỏ'); return true; }
+      var tn = $('#gdTargetName'), go = $('#gdInviteGo');
+      if (!tn || !go) { if (now - G.t > 30e3) fail('Không thấy ô mời theo tên → bỏ'); return true; }
+      tn.value = G.ten; tn.dispatchEvent(new Event('input', { bubbles: true })); go.click(); await sl(800);
+      G.step = 1; G.t = now; log('[Giao dịch] Đã gửi lời mời tới "' + G.ten + '", chờ chấp nhận'); st('Giao dịch: chờ "' + G.ten + '" chấp nhận'); return true;
+    }
+    if (G.step === 1) {                         // chờ bên kia chấp nhận
+      if (!sd) { if (now - G.t > 90e3) { A.gd = null; await closeModal(); log('[Giao dịch] "' + G.ten + '" không chấp nhận trong 90 giây (không online / sai tên / từ chối) → bỏ'); } st('Giao dịch: chờ "' + G.ten + '" chấp nhận'); return true; }
+      if (sd.op.name !== G.ten) { fail('Đang giao dịch với "' + sd.op.name + '" chứ không phải "' + G.ten + '" → hủy'); return true; }
+      if (!(await gdOpen())) return true;
+      var gi = $('#gdGoldIn'), ki = $('#gdKnbIn'), ap = $('#gdApplyMoney');
+      if (!gi || !ki || !ap) return true;
+      gi.value = String(G.vang); ki.value = String(G.knb); ap.click(); await sl(1000);
+      G.step = 2; G.t = now; return true;
+    }
+    if (!sd) {                                  // giao dịch đã đóng: xong hay bị hủy?
+      var dg = (G.g0 - (+s.gold || 0)), dk = (G.k0 - (+s.knb || 0));
+      if (G.step >= 4 && (dg >= G.vang || dk >= G.knb)) log('[Giao dịch] ✅ Đã chuyển ' + fmtTien(G.vang, G.knb) + ' cho "' + G.ten + '"');
+      else log('[Giao dịch] Giao dịch bị đóng / hủy trước khi xong (tiền không mất) – lệnh chuyển cho "' + G.ten + '" dừng');
+      A.gd = null; await closeModal(); return false;
+    }
+    if (now - G.t > 180e3) { fail('Quá 3 phút chưa xong (bên kia chưa khóa / xác nhận) → hủy giao dịch'); return true; }
+    if (!(await gdOpen())) return true;
+    if (G.step === 2) {                         // kiểm tra đúng số tiền rồi khóa
+      if ((+sd.me.gold || 0) !== G.vang || (+sd.me.knb || 0) !== G.knb || (sd.me.items || []).length) { if (now - G.t > 15e3) { G.step = 1; } st('Giao dịch: đang đặt tiền'); return true; }
+      if (!sd.me.locked) { var lb = $('#gdLockBtn'); if (lb) { lb.click(); await sl(800); } }
+      G.step = 3; return true;
+    }
+    if (G.step === 3) {                         // cả 2 bên khóa → xác nhận
+      if (!sd.me.locked) { G.step = 2; return true; }
+      if (!sd.op.locked) { st('Giao dịch: chờ "' + G.ten + '" khóa'); return true; }
+      var cb = $('#gdConfirmBtn'); if (cb && !cb.disabled) { cb.click(); await sl(800); G.step = 4; }
+      return true;
+    }
+    st('Giao dịch: chờ "' + G.ten + '" xác nhận'); return true;
+  }
+  async function gdRecvStep(now) {
+    var u = gdUI(), sd = gdSides();
+    if (!sd) {
+      A.gdR = null;
+      var inv = (u.invites || [])[0]; if (!inv || userBusy()) return false;
+      if (!(await gdOpen())) return false;
+      var acc = $('#mBody [data-gd-acc]'); if (!acc) return false;
+      acc.click(); await sl(1200); A.gdR = { t: now, from: inv.fromName }; log('[Giao dịch] Nhận lời mời giao dịch của "' + inv.fromName + '" (bên mình không đặt gì, chỉ nhận)');
+      return true;
+    }
+    var R0 = A.gdR || (A.gdR = { t: now, from: sd.op.name });
+    if (!gdEmpty(sd.me)) { if (!R0.warn) { R0.warn = 1; log('[Giao dịch] Bên mình đang đặt đồ / tiền → auto không tự khóa / xác nhận, để bạn tự làm'); } return false; }
+    if (now - R0.t > 180e3) { log('[Giao dịch] "' + sd.op.name + '" quá 3 phút chưa khóa → hủy giao dịch'); if (await gdOpen()) { var c = $('#gdCancelBtn'); if (c) c.click(); } A.gdR = null; await closeModal(); return true; }
+    if (!sd.op.locked) { st('Giao dịch: chờ "' + sd.op.name + '" đặt tiền & khóa'); return true; }
+    if (!(await gdOpen())) return true;
+    if (!sd.me.locked) { var lb = $('#gdLockBtn'); if (lb) { lb.click(); await sl(800); } return true; }
+    if (!sd.me.confirmed) { var cb = $('#gdConfirmBtn'); if (cb && !cb.disabled) { cb.click(); await sl(800); log('[Giao dịch] Xác nhận nhận ' + fmtTien(+sd.op.gold || 0, +sd.op.knb || 0) + ((sd.op.items || []).length ? ' + ' + sd.op.items.length + ' món đồ' : '') + ' từ "' + sd.op.name + '"'); } }
+    return true;
+  }
+
   // ---------- CS nhanh: Phó bản cao nhất, tới ải cuối thì ra (game chỉ trừ lượt khi vượt qua) rồi vào lại ----------
   var CSN = { fails: {}, id: '', selfOut: false, entered: false, outBusy: false, enterFail: 0, n: 0, lv0: 0 };
   function csnGoodKey() { var s = S(); return 'vlhb_csnPb_' + (s ? s.name : ''); }
   function rebOf(s) { return (s && s.rw && s.rw.stat && s.rw.stat.reborn) | 0; }
   function csnLv() { var s = S(), need = csReqLv(rebOf(s)), v = cfg.csNhanhLv | 0; return v >= 10 ? Math.min(v, need - 1) : need - 10; }
   function csnOn() { var s = S(); return !!(cfg.csNhanh && s && rebOf(s) > 0 && (s.lvl | 0) < csnLv() && Date.now() > (A.csnPauseUntil || 0)); }
+  // (18/12) CS nhanh cho acc khoẻ: sau CS leo Thông Thiên Tháp (gục là vào lại) thay cho Phó bản. Tháp cần cấp TOWER_LV (10) → dưới 10 vẫn đi PB như cũ.
+  // Acc chưa đủ khoẻ (3 lượt tháp liền nhau, mỗi lượt < 90 giây và lên < 1 cấp) → lần CS này quay về CS nhanh bằng Phó bản.
+  function csnThap() { var s = S(); return !!(csnOn() && cfg.csNhanhKieu === 'thap' && (s.lvl | 0) >= (g('TOWER_LV') || 10) && A.csnThapBo !== rebOf(s)); }
+  function csnThapRunEnd(s, why) {
+    var m = A.csnTR; A.csnTR = null; if (!m || rebOf(s) !== m.reb) return;
+    var sec = Math.round((Date.now() - m.t) / 1000), up = (s.lvl | 0) - m.lv;
+    log('[CS nhanh – Tháp] ' + why + ': lượt này ' + Math.floor(sec / 60) + ' phút ' + (sec % 60) + ' giây, cấp ' + m.lv + ' → ' + (s.lvl | 0) + ' (+' + up + ')' + (towerBestOf(s) ? ', kỷ lục tầng ' + towerBestOf(s) : ''));
+    if (why !== 'Gục ở tháp') return;
+    if (sec < 90 && up < 1) A.csnThapYeu = (A.csnThapYeu | 0) + 1; else A.csnThapYeu = 0;
+    if (A.csnThapYeu >= 3) { A.csnThapYeu = 0; A.csnThapBo = m.reb; log('[CS nhanh – Tháp] 3 lượt liền gục nhanh, không lên cấp → acc chưa đủ khoẻ cho Leo Tháp, lần CS này chuyển về CS nhanh bằng Phó bản'); }
+  }
+  function towerBestOf(s) { return (s && s.rw && s.rw.stat && s.rw.stat.towerBest) | 0; }
+  async function csnThapGo(why) {             // vào tháp cho CS nhanh – kiểu Tháp
+    var s = S(), ok = await setMode('tower', why);
+    if (ok) { A.csnThapFail = 0; A.csnTR = { t: Date.now(), lv: s.lvl | 0, reb: rebOf(s) }; if (!A.csnTLv0) A.csnTLv0 = s.lvl | 0; }
+    else if ((A.csnThapFail = (A.csnThapFail | 0) + 1) >= 3) { A.csnThapFail = 0; A.csnThapT = Date.now() + 52e3; log('[CS nhanh – Tháp] 3 lần chưa vào được tháp → 1 phút sau thử lại'); }
+    return ok;
+  }
   function dgName(id) { var L = g('DUNGEONS') || [], d = L.filter(function (x) { return x.id === id; })[0]; return d ? d.n : id; }
   function csnFailKey() { var s = S(); return 'vlhb_csnFails_' + (s ? s.name : ''); }
   function csnLoadFails() { if (CSN.loaded) return; CSN.loaded = true; try { CSN.fails = JSON.parse(localStorage.getItem(csnFailKey()) || '{}') || {}; } catch (e) { CSN.fails = {}; } }
@@ -792,6 +903,11 @@
   async function endAct(why) {
     var k = A.act; A.act = ''; A.actKey = '';
     A.stT = Date.now(); A.stStep = 0;
+    if (k !== 'csn' && csnThap() && !pbDue() && !luaTraiOn()) {      // CS nhanh kiểu Tháp: xong boss / hoạt động → vào lại tháp ngay
+      log('[Auto] Xong ' + k + (why ? ' (' + why + ')' : '') + ' → quay lại CS nhanh (Leo Tháp)');
+      A.csnThapT = Date.now(); await csnThapGo('quay lại CS nhanh – Leo Tháp');
+      return;
+    }
     if (k !== 'csn' && csnOn() && !pbDue() && !luaTraiOn()) {        // đang CS nhanh: xong boss / hoạt động → vào lại PB ngay, không đi bãi
       log('[Auto] Xong ' + k + (why ? ' (' + why + ')' : '') + ' → quay lại CS nhanh');
       CSN.selfOut = true; if (await csnEnter()) startAct('csn');
@@ -1175,6 +1291,9 @@
       // Chuyển Sinh ưu tiên: đủ cấp là làm ngay (kể cả đang Lửa Trại / đánh boss), chỉ đợi khi đang ở trong phó bản / tầng tháp hoặc bạn đang thao tác
       if (cfg.autoCs && !inDg && !userBusy() && A.act !== 'tongKim' && csReady()) { if (await taskCs()) return; }
 
+      // (18/12) Giao dịch chuyển tiền: đang giao dịch thì tạm bỏ qua việc khác (tối đa ~3 phút)
+      try { if (await gdTick(now)) { if (!/^Giao dịch/.test(A.status)) st('Đang giao dịch'); return; } } catch (eG) { log('[Giao dịch] Lỗi: ' + (eG && eG.message || eG)); A.gd = null; }
+
       // việc đang làm
       try { await rideSync(); } catch (eR) {}
       try { await ptsSync(); } catch (eP) {}
@@ -1237,12 +1356,15 @@
           else { st('Đang đi phó bản (còn ' + pbLeft() + ' lượt)'); return; }
         } else if (A.act === 'csn') {
           if (CSN.outBusy) { st('CS nhanh: đang ra khỏi phó bản'); return; }
-          if (!csnOn()) {
+          if (csnThap()) {                    // kiểu Tháp: PB chỉ để lên cấp 10 (đủ cấp vào tháp)
+            if (inDg) await dgOut();
+            A.act = ''; CSN.run = null; CSN.n = 0; CSN.lv0 = 0; log('[CS nhanh] Đủ cấp ' + (g('TOWER_LV') || 10) + ' vào tháp → chuyển sang Leo Tháp (kiểu acc khoẻ)');
+          } else if (!csnOn()) {
             if (inDg) await dgOut();
             var sv = S(); log('[CS nhanh] Xong: ' + CSN.n + ' lượt, cấp ' + CSN.lv0 + ' → ' + (sv.lvl | 0)); CSN.n = 0; CSN.lv0 = 0; CSN.run = null;
             await endAct('đạt cấp ' + csnLv()); return;
           }
-          if (tgNew() || hkNew() || ltWant || pbDue()) { if (inDg) await dgOut(); A.act = ''; CSN.run = null; log('[CS nhanh] Tạm dừng để ưu tiên ' + (firstWant() ? PRIO_NAME[firstWant()] : 'Phó bản hằng ngày (cho kịp trước 24 giờ)') + ', xong quay lại'); }
+          else if (tgNew() || hkNew() || ltWant || pbDue()) { if (inDg) await dgOut(); A.act = ''; CSN.run = null; log('[CS nhanh] Tạm dừng để ưu tiên ' + (firstWant() ? PRIO_NAME[firstWant()] : 'Phó bản hằng ngày (cho kịp trước 24 giờ)') + ', xong quay lại'); }
           else if (inDg && g('R') && g('R').dg) { var dd = g('R').dg; if (!CSN.entered && dd.kind === 'dg') { CSN.entered = true; CSN.id = dd.id; } st('CS nhanh: ' + dgName(dd.id) + ' ải ' + dd.room + '/' + ((dd.d && dd.d.rooms) || '?')); return; }
           else {
             if (CSN.entered && !CSN.selfOut) { csnFail(CSN.id); log('[CS nhanh] Bị hạ / hết giờ ở ' + dgName(CSN.id) + ' (không mất lượt) → vào lại'); }
@@ -1327,6 +1449,19 @@
       if (await taskTongSu()) return;
       if (await taskBossTuan()) return;
       if (!inDg && !ltOn && !csnOn() && (s.mode === 'farm' || s.mode === 'quest') && await taskSatThu(now)) return;   // 5a) Sát Thủ
+      // 5b-tháp) CS nhanh kiểu Leo Tháp (acc khoẻ): leo tháp tới mốc cấp, gục là vào lại; giờ Boss / Lửa Trại vẫn đi (ở trên) rồi quay lại
+      if (A.csnTR && s.mode !== 'tower' && A.lastSetMode === 'tower') csnThapRunEnd(s, csnOn() ? 'Gục ở tháp' : 'Ra khỏi tháp');   // đang theo dõi 1 lượt tháp mà đã ra khỏi tháp
+      if (A.csnTLv0 && !csnOn() && cfg.csNhanhKieu === 'thap') {       // đạt mốc cấp CS nhanh
+        if (A.csnTR) csnThapRunEnd(s, 'Đạt mốc cấp CS nhanh');
+        log('[CS nhanh – Tháp] Xong: cấp ' + A.csnTLv0 + ' → ' + (s.lvl | 0) + ' (mốc ' + csnLv() + ')'); A.csnTLv0 = 0;
+        if (s.mode === 'tower' && csnSau() !== 'thap' && !inDg) { await goMain('CS nhanh (Tháp) đạt mốc cấp'); return; }   // ra tháp, chạy phần sau CS nhanh (Dã Tẩu…)
+      }
+      if (!csnOn()) A.csnTLv0 = 0;
+      if (csnThap() && !inDg && !ltOn && !pbDue()) {
+        if (s.mode === 'tower') { if (!A.csnTR) A.csnTR = { t: now, lv: s.lvl | 0, reb: rebOf(s) }; st('CS nhanh – Leo Tháp: cấp ' + (s.lvl | 0) + '/' + csnLv() + (towerFloor() ? ', tầng ' + towerFloor() : '')); return; }
+        if (now - (A.csnThapT || 0) >= 8e3) { A.csnThapT = now; await csnThapGo('CS nhanh – Leo Tháp (acc khoẻ)'); }
+        return;
+      }
       // 5b) CS nhanh (sau Chuyển Sinh, cấp còn thấp)
       if (csnOn() && !inDg && !pbDue()) {
         CSN.selfOut = true;

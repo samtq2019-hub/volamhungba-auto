@@ -397,8 +397,26 @@ fun AutoConfigDialog(
                             AutoTextRow("Tên chủ tổ đội (chỉ đồng ý lời mời từ người này)", draft.partyLeader, "VD: Age Lạc Lối", "hb_partyLeader") { draft = draft.copy(partyLeader = it) }
                         }
                     }
+                    HbSection("🤝 Giao dịch – chuyển tiền") {
+                        AutoCheckRow("Tự nhận tiền khi có người mời giao dịch (chỉ tự Khóa + Xác nhận khi bên mình không đặt gì, không mất gì; 3 phút bên kia chưa khóa thì hủy)", draft.gdNhan, "hb_gdNhan") { draft = draft.copy(gdNhan = it) }
+                        AutoTextRow("Tên nhân vật nhận", draft.gdTen, "VD: Age Ông Ngoại", "hb_gdTen") { draft = draft.copy(gdTen = it) }
+                        AutoTextRow("Ngân lượng (vạn)", if (draft.gdVang > 0) draft.gdVang.toString() else "", "0", "hb_gdVang") { v -> draft = draft.copy(gdVang = v.filter { it.isDigit() }.take(7).toIntOrNull() ?: 0) }
+                        AutoTextRow("KNB", if (draft.gdKnb > 0) draft.gdKnb.toString() else "", "0", "hb_gdKnb") { v -> draft = draft.copy(gdKnb = v.filter { it.isDigit() }.take(9).toIntOrNull() ?: 0) }
+                        var gdArmed by remember(tabIndex) { mutableStateOf(false) }
+                        CraftChip(text = if (gdArmed) "✅ Đã đặt lệnh – bấm Lưu để chuyển" else "💸 Chuyển ngay", selected = gdArmed, tag = "hb_gdGo") {
+                            if (draft.gdTen.isNotBlank() && (draft.gdVang > 0 || draft.gdKnb > 0)) { draft = draft.copy(gdId = System.currentTimeMillis()); gdArmed = true }
+                        }
+                        Text("Auto mời người nhận theo tên → đặt tiền → Khóa → chờ bên kia khóa → Xác nhận. Người nhận phải online và chấp nhận (acc nhận bật \"Tự nhận tiền\"). 90 giây không chấp nhận / 3 phút chưa xong thì tự hủy, tiền không mất.", color = Color(0xFF94A3B8), fontSize = 10.sp)
+                    }
                     HbSection("Chuyển Sinh & khác") {
                         AutoCheckRow("⚡ CS nhanh: sau Chuyển Sinh vào Phó bản cao nhất, tới ải kế cuối (6/7, 7/8) thì ra (chưa vượt = không mất lượt), vào lại tới cấp bên dưới rồi về chế độ chính", draft.csNhanh, "hb_csNhanh") { draft = draft.copy(csNhanh = it) }
+                        Text("⚡ CS nhanh kiểu:", color = Color(0xFF94A3B8), fontSize = 11.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
+                            listOf("pb" to "Phó bản (acc CS thấp)", "thap" to "Leo Tháp (acc khoẻ)").forEach { (k, lb) ->
+                                CraftChip(text = lb, selected = draft.csNhanhKieu == k, tag = "hb_csNhanhKieu_$k") { draft = draft.copy(csNhanhKieu = k) }
+                            }
+                        }
+                        if (draft.csNhanhKieu == "thap") Text("🗼 Sau CS: dưới cấp 10 đi Phó bản cho đủ cấp vào tháp, rồi leo Thông Thiên Tháp tới cấp mốc (gục là vào lại). 3 lượt liền gục < 90 giây mà không lên cấp → lần CS đó tự về kiểu Phó bản.", color = Color(0xFF94A3B8), fontSize = 10.sp)
                         Text("📜 CS nhanh xong (đủ cấp dừng) → chạy tới khi đủ cấp CS:", color = Color(0xFF94A3B8), fontSize = 11.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.horizontalScroll(rememberScrollState())) {
                             listOf("dt" to "1. Dã Tẩu", "thap" to "2. Leo Tháp", "main" to "Chế độ chính").forEach { (k, lb) ->

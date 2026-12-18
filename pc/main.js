@@ -448,8 +448,8 @@ function openGame(i) {
   const w = view.webContents;
   w.setWindowOpenHandler(({ url }) => { try { shell.openExternal(url); } catch (e) {} return { action: 'deny' }; });
   // Loi mang / may chu bao tri: khong bao gio bo cuoc, tu tai lai (nhanh 5 lan dau, sau do moi phut)
-  w.on('did-fail-load', (ev, code, desc, url, isMain) => {
-    if (!isMain || code === -3 || !alive(i) || games[i].view.webContents !== w) return;
+  const retryLoad = (code, desc) => {
+    if (!alive(i) || games[i].view.webContents !== w) return;
     const g = games[i];
     g.failN = (g.failN | 0) + 1;
     if (g.failN === 6) addNotice(i, 'Tab ' + (i + 1) + ': không vào được game', 'Máy chủ không phản hồi hoặc mất mạng (' + desc + ') — app tự tải lại mỗi phút cho tới khi vào được');
@@ -457,8 +457,19 @@ function openGame(i) {
     clearTimeout(g.retryT);
     g.retryT = setTimeout(() => { try { if (alive(i) && games[i] === g) w.loadURL(config.accounts[i].url || GAME_URL); } catch (e) {} }, delay);
     addLog(i, 'Tai game that bai (' + desc + ') -> thu lai sau ' + Math.round(delay / 1000) + 's');
+  };
+  w.on('did-fail-load', (ev, code, desc, url, isMain) => {
+    if (!isMain || code === -3) return;
+    retryLoad(code, desc);
   });
-  w.on('did-finish-load', () => { try { if (games[i]) games[i].loadAt = Date.now(); } catch (eL) {} try { if (games[i] && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); setTimeout(() => { try { applyLayout(); } catch (eAL) {} }, 1200); });
+  // (18/12) Cloudflare 520–527 (VD 522 Connection timed out), 502/503/504: trang lỗi vẫn "tải xong" nên did-fail-load không chạy → tự tải lại
+  w.on('did-navigate', (ev, url, httpCode) => {
+    if ((httpCode | 0) >= 500) { if (games[i]) games[i].httpErr = true; retryLoad(httpCode, 'HTTP ' + httpCode + ' – máy chủ game không phản hồi'); }
+    else if (games[i]) games[i].httpErr = false;
+  });
+  w.on('did-finish-load', () => { try { if (games[i]) games[i].loadAt = Date.now(); } catch (eL) {} try { if (games[i] && !games[i].httpErr && !String(w.getURL()).startsWith('chrome-error')) games[i].failN = 0; } catch (e) {}
+    // (18/12) kẹt màn "Đang nạp giao diện & tính năng…" 2 phút (tài nguyên game lỗi 522): chưa có dữ liệu game (S) và không có ô đăng nhập → tải lại
+    try { const g0 = games[i], at = g0 && g0.loadAt; setTimeout(() => { try { if (!alive(i) || games[i] !== g0 || g0.loadAt !== at || g0.view.webContents !== w) return; w.executeJavaScript("(function(){try{return (typeof S!=='undefined'&&!!S)||!!document.querySelector('#agPass')}catch(e){return false}})()").then((ok) => { if (!ok && alive(i) && games[i] === g0 && g0.loadAt === at) { addLog(i, '[App] Trang game ket o man tai qua 2 phut (may chu chap chon) -> tu tai lai'); retryLoad(-522, 'kẹt màn tải'); } }).catch(() => {}); } catch (e2) {} }, 120000); } catch (eS) {} setTimeout(() => ensureInjected(i), 1500); applyLowGpu(i); setTimeout(() => { applyHideMap(i); applyPerf(i); }, 2500); setTimeout(() => { try { applyLayout(); } catch (eAL) {} }, 1200); });
   w.on('before-input-event', () => noteInput());
   w.on('render-process-gone', (_e, d) => {
     const why = (d && d.reason) || '?';
